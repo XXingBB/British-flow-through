@@ -115,9 +115,9 @@ DEEPSEEK_API_KEY=sk-你的DeepSeek密钥
 
 | 角色 | 账号 | 密码 | 入口 |
 |---|---|---|---|
-| 学员（已预置数据） | `demo@bft.com` | `demo123456` | `/`（登录后 `/home`） |
+| 学员（已预置数据） | `demo@bft.com` | `demo123456` | 线上 https://eng.ynova.xyz （登录后 `/home`） |
 | 学员（0 积分演示拦截） | `poor@bft.com` | `poor123456` | 写作提交会触发「积分不足·开通会员」 |
-| 管理员 | `admin@bft.com` | `admin123456` | **独立后台 `http://localhost:4100/admin`** |
+| 管理员 | `admin@bft.com` | `admin123456` | 线上后台 **https://eng.ynova.xyz/admin** |
 
 > 平台分两个进程：学习平台 `:4000`（含官网 `/` 与学员端），后台管理平台 `:4100`（独立端口，仅管理员）。
 
@@ -134,6 +134,32 @@ DEEPSEEK_API_KEY=sk-你的DeepSeek密钥
 | AI 学习规划 | 1 | 20 | 5 积分/次 |
 
 > 会员并非"无限量"，而是更高的月度配额，避免资源被滥用；超出后与免费用户一样按积分抵扣。**当超出额度且积分不足时，该功能被禁用并提示「积分不足，请开通会员」**。价格与额度为演示值，可调整 `server/src/features.js`。
+
+---
+
+## 🌐 线上部署（已上线）
+
+| 项 | 值 |
+|---|---|
+| 学习平台 + 官网 | **https://eng.ynova.xyz** |
+| 后台管理平台 | **https://eng.ynova.xyz/admin**（后端独立进程 :4100，经 Nginx `/admin` 反代） |
+| 服务器 | `38.76.187.24`（Ubuntu 20.04，SSH 端口 19464） |
+| 运行时 | 便携版 **Node 24** `/opt/bft/node`（系统 Node20 无 `node:sqlite`，故自带） |
+| 应用目录 | `/opt/bft/app`；数据 `/opt/bft/app/data/app.db` |
+| 进程管理 | systemd：`bft-api`（127.0.0.1:4000）、`bft-admin`（127.0.0.1:4100），`Restart=always` |
+| 反向代理 | 宝塔 Nginx vhost：`/www/server/panel/vhost/nginx/eng.ynova.xyz.conf`（80→443，`/admin`→4100，其余→4000） |
+| HTTPS | Let's Encrypt（acme.sh 签发，自动续期；证书 `/www/server/panel/vhost/cert/eng.ynova.xyz/`） |
+
+**更新部署步骤**（本地改完后）：
+```powershell
+# 1. 本地构建前端
+pnpm -C web build
+# 2. 打包（含 web/dist 与 data/vocab）并上传
+tar -czf .deploy/app.tar.gz --exclude=node_modules --exclude=.git --exclude=.deploy --exclude=docs --exclude=data/sources --exclude=data/app.db .
+scp -i .deploy/deploy_key -P 19464 .deploy/app.tar.gz root@38.76.187.24:/opt/bft/app.tar.gz
+# 3. 服务器解压并重启
+ssh -i .deploy/deploy_key -p 19464 root@38.76.187.24 "cd /opt/bft && tar -xzf app.tar.gz -C app && cd app/server && /opt/bft/node/bin/npm install --omit=dev && systemctl restart bft-api bft-admin"
+```
 
 ---
 

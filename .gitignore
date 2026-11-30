@@ -9,3 +9,4 @@ data/_*.txt
 data/_*.json
 web/dist/
 .DS_Store
+.deploy/
