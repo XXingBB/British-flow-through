@@ -4,6 +4,7 @@ import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
 import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, hasKey } from '../ai.js'
 import * as RW from '../rewards.js'
+import * as FEAT from '../features.js'
 
 const router = express.Router()
 router.use(requireAuth)
@@ -150,8 +151,8 @@ router.get('/practice/writing/prompts', (req, res) => {
 })
 
 router.post('/practice/writing/grade', wrap(async (req, res) => {
-  const q = RW.canUseAi(req.user.id)
-  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
+  const gate = FEAT.consumeFeature(req.user.id, 'writing')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { promptId, text } = req.body || {}
   if (!text || text.trim().length < 5) return res.status(400).json({ error: '请先写下你的译文/作文' })
   const prompt = promptId ? db.prepare('SELECT * FROM writing_prompts WHERE id = ?').get(promptId) : null
@@ -170,7 +171,7 @@ router.post('/practice/writing/grade', wrap(async (req, res) => {
   bumpDaily(req.user.id, 'writings', 1, 4)
   bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'writing', points: 15, maxTimesPerDay: 3, note: '写作批改' })
-  res.json({ result, prompt })
+  res.json({ result, prompt, charged: gate.charged, usage: gate.usage, balance: gate.balance })
 }))
 
 router.get('/practice/writing/history', (req, res) => {
@@ -189,6 +190,8 @@ function safeJson(s) { try { return JSON.parse(s) } catch { return null } }
 
 // ---------- 词连句 ----------
 router.post('/practice/sentence', wrap(async (req, res) => {
+  const gate = FEAT.consumeFeature(req.user.id, 'sentence')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { wordId, step = 'sentence', text } = req.body || {}
   if (!text || !text.trim()) return res.status(400).json({ error: '请输入你的句子' })
   const w = db.prepare('SELECT * FROM words WHERE id = ?').get(wordId)
@@ -199,7 +202,7 @@ router.post('/practice/sentence', wrap(async (req, res) => {
     .run(req.user.id, w.id, w.word, step, text, JSON.stringify(result), result.score ?? null, JSON.stringify(result), result.source || 'rule')
   bumpDaily(req.user.id, 'sentences', 1, 2)
   RW.addPoints(req.user.id, { action: 'sentence', points: 10, maxPerDay: 30, note: '词连句训练' })
-  res.json({ result, word: mapWord(w) })
+  res.json({ result, word: mapWord(w), charged: gate.charged, usage: gate.usage, balance: gate.balance })
 }))
 
 router.get('/practice/sentence/history', (req, res) => {
@@ -274,8 +277,8 @@ router.get('/stats/daily', (req, res) => {
 
 // ---------- AI 教练 ----------
 router.post('/coach/chat', wrap(async (req, res) => {
-  const q = RW.canUseAi(req.user.id)
-  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
+  const gate = FEAT.consumeFeature(req.user.id, 'coach')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const messages = Array.isArray(req.body?.messages) ? req.body.messages : []
   const clean = messages.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
@@ -286,7 +289,7 @@ router.post('/coach/chat', wrap(async (req, res) => {
   const { reply, source } = await coachChat({ messages: clean, profile })
   db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'assistant', reply)
   bumpDaily(req.user.id, 'ai_calls', 1)
-  res.json({ reply, source, aiEnabled: hasKey() })
+  res.json({ reply, source, aiEnabled: hasKey(), charged: gate.charged, usage: gate.usage })
 }))
 
 router.get('/coach/history', (req, res) => {
@@ -317,20 +320,20 @@ function cleanMsgs(messages) {
 }
 
 router.post('/practice/speaking/reply', wrap(async (req, res) => {
-  const q = RW.canUseAi(req.user.id)
-  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
+  const gate = FEAT.consumeFeature(req.user.id, 'coach')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
   if (!msgs.length) return res.status(400).json({ error: '消息不能为空' })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
   const { reply, source } = await speakingReply({ scenario, messages: msgs, profile })
   bumpDaily(req.user.id, 'ai_calls', 1)
-  res.json({ reply, source })
+  res.json({ reply, source, charged: gate.charged, usage: gate.usage })
 }))
 
 router.post('/practice/speaking/feedback', wrap(async (req, res) => {
-  const q = RW.canUseAi(req.user.id)
-  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
+  const gate = FEAT.consumeFeature(req.user.id, 'speaking')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
   const feedback = await speakingFeedback({ scenario, messages: msgs })
@@ -340,7 +343,7 @@ router.post('/practice/speaking/feedback', wrap(async (req, res) => {
   bumpDaily(req.user.id, 'sentences', 1, 2)
   bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'speaking', points: 10, maxPerDay: 20, note: '口语陪练' })
-  res.json({ feedback })
+  res.json({ feedback, charged: gate.charged, usage: gate.usage })
 }))
 
 router.get('/practice/speaking/history', (req, res) => {
@@ -350,13 +353,15 @@ router.get('/practice/speaking/history', (req, res) => {
 
 // ---------- 学习规划 ----------
 router.post('/plan/generate', wrap(async (req, res) => {
+  const gate = FEAT.consumeFeature(req.user.id, 'plan')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, examDate: req.user.exam_date, accent: req.user.accent }
   const ov = db.prepare(`SELECT COALESCE(SUM(minutes),0) minutes, COALESCE(AVG(score),0) avgWriting FROM daily_stats d LEFT JOIN writing_submissions w ON 1=0 WHERE d.user_id=?`).get(req.user.id)
   const avgW = db.prepare('SELECT AVG(score) a FROM writing_submissions WHERE user_id=?').get(req.user.id).a || 0
   const learned = db.prepare("SELECT COUNT(*) c FROM user_word_progress WHERE user_id=? AND status!='new'").get(req.user.id).c
   const plan = await generatePlan({ profile, stats: { minutes: ov.minutes, avgWriting: Math.round(avgW), learned } })
   db.prepare('INSERT INTO user_plans (user_id, content_json, source) VALUES (?,?,?)').run(req.user.id, JSON.stringify(plan), plan.source || 'rule')
-  res.json({ plan })
+  res.json({ plan, charged: gate.charged, usage: gate.usage })
 }))
 
 router.get('/plan/current', (req, res) => {
@@ -367,7 +372,12 @@ router.get('/plan/current', (req, res) => {
 // ---------- 激励 / 积分 / 会员 ----------
 router.get('/rewards/summary', (req, res) => {
   const recent = db.prepare('SELECT action, points, note, date, created_at FROM point_logs WHERE user_id=? ORDER BY id DESC LIMIT 8').all(req.user.id)
-  res.json({ ...RW.summary(req.user.id), recentLogs: recent })
+  res.json({ ...RW.summary(req.user.id), features: FEAT.usageSummary(req.user.id), recentLogs: recent })
+})
+
+// 功能额度概览（供各页面展示消耗规则与剩余）
+router.get('/usage/summary', (req, res) => {
+  res.json({ features: FEAT.usageSummary(req.user.id), month: FEAT.monthStr() })
 })
 
 router.post('/rewards/checkin', (req, res) => {

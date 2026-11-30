@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ReactNode } from 'react'
 import { useAuth } from './store'
 import Layout from './components/Layout'
+import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
@@ -14,6 +15,7 @@ import Listening from './pages/Listening'
 import Speaking from './pages/Speaking'
 import Plan from './pages/Plan'
 import Rewards from './pages/Rewards'
+import Admin from './pages/Admin'
 
 function Splash() {
   return (
@@ -36,16 +38,26 @@ function Guard({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+function AdminGuard({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  if (loading) return <Splash />
+  if (!user) return <Navigate to="/login" replace />
+  if (user.role !== 'admin') return <Navigate to="/home" replace />
+  return <>{children}</>
+}
+
 export default function App() {
   const { user, loading } = useAuth()
   if (loading) return <Splash />
 
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/" element={user ? <Navigate to="/home" replace /> : <Landing />} />
+      <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
       <Route path="/onboarding" element={user ? <Onboarding /> : <Navigate to="/login" replace />} />
+      <Route path="/admin" element={<AdminGuard><Admin /></AdminGuard>} />
       <Route element={<Guard><Layout /></Guard>}>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/home" element={<Dashboard />} />
         <Route path="/vocab" element={<Vocab />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
@@ -56,7 +68,7 @@ export default function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
-      <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
+      <Route path="*" element={<Navigate to={user ? '/home' : '/'} replace />} />
     </Routes>
   )
 }

@@ -8,6 +8,7 @@ import { initDb } from './db.js'
 import { ensureSeed } from './seed.js'
 import authRoutes from './routes/auth.routes.js'
 import coreRoutes from './routes/core.routes.js'
+import adminRoutes from './routes/admin.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
 
@@ -27,6 +28,7 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/admin', adminRoutes)
 app.use('/api', coreRoutes)
 
 // 生产：托管前端构建产物

@@ -36,12 +36,12 @@ export default function Login() {
         const d = await api.auth.login({ email, password })
         login(d.user, d.accessToken)
         toast('欢迎回来，' + (d.user.nickname || ''))
-        nav('/')
+        nav(d.user.role === 'admin' ? '/admin' : '/home')
       } else {
         const d = await api.auth.register({ email, code, password, nickname })
         login(d.user, d.accessToken)
         toast('注册成功，开始你的学习之旅！')
-        nav(d.user.onboarded ? '/' : '/onboarding')
+        nav(d.user.onboarded ? '/home' : '/onboarding')
       }
     } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
   }

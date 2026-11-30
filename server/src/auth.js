@@ -50,6 +50,7 @@ export function sanitizeUser(u) {
     emailVerified: !!u.email_verified,
     examGoal: u.exam_goal, targetScore: u.target_score, examDate: u.exam_date,
     accent: u.accent, onboarded: !!u.onboarded, createdAt: u.created_at,
+    role: u.role || 'user',
   }
 }
 
@@ -66,4 +67,9 @@ export function requireAuth(req, res, next) {
   } catch {
     return res.status(401).json({ error: '登录已过期，请重新登录' })
   }
+}
+
+export function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== 'admin') return res.status(403).json({ error: '无管理员权限' })
+  next()
 }

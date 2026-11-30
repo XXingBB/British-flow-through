@@ -23,6 +23,7 @@ export default function Writing() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<WritingResult | null>(null)
   const [history, setHistory] = useState<any[]>([])
+  const [quota, setQuota] = useState<any>(null)
 
   async function loadPrompts(ex: string) {
     const d = await api.get(`/practice/writing/prompts?exam=${ex}`)
@@ -31,6 +32,7 @@ export default function Writing() {
   }
   useEffect(() => { loadPrompts(exam).catch(() => {}) }, [exam])
   useEffect(() => { api.get('/practice/writing/history?limit=5').then((d) => setHistory(d.items)).catch(() => {}) }, [])
+  useEffect(() => { api.get('/usage/summary').then((d) => setQuota((d.features || []).find((f: any) => f.feature === 'writing'))).catch(() => {}) }, [result])
 
   async function grade() {
     if (!sel) return
@@ -52,6 +54,9 @@ export default function Writing() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">中译英写作 · AI 批改</h1>
           <p className="muted mt-0.5">先产出，再对照；逐句批改，定位到具体句子</p>
+          {quota && <span className={`chip mt-2 inline-flex ${quota.remaining > 0 ? 'bg-brand-50 text-brand-600' : 'bg-rose-50 text-rose-500'}`}>
+            本月批改额度 {quota.used}/{quota.limit} · 超出 {quota.costPoints} 积分/次
+          </span>}
         </div>
       </div>
 

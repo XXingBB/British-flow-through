@@ -33,7 +33,7 @@ export default function Onboarding() {
       const d = await api.post('/user/onboarding', { examGoal: exam, targetScore: target, examDate: date, accent })
       setUser(d.user)
       toast('目标已设定，开始学习吧！')
-      nav('/')
+      nav('/home')
     } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
   }
 

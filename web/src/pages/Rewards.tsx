@@ -84,7 +84,7 @@ export default function Rewards() {
             <span className={`chip ${isMember ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'}`}>{isMember ? '会员' : '免费用户'}</span>
           </div>
           <div className="text-sm text-slate-500 mt-2">
-            {isMember ? <>有效期至 {sum.member.expiresAt?.slice(0, 10)}</> : '升级解锁不限量 AI 批改 / 陪练'}
+            {isMember ? <>有效期至 {sum.member.expiresAt?.slice(0, 10)} · 享更高月度功能额度</> : '升级获得更高月度额度（写作 60 次/月等）'}
           </div>
           <button onClick={upgrade} disabled={busy === 'member'} className={`mt-3 ${isMember ? 'btn-ghost' : 'btn-primary'} !py-2`}>
             {busy === 'member' ? <Spinner className="w-4 h-4" /> : isMember ? '续费 30 天（演示）' : '开通会员（演示）'}
@@ -95,16 +95,26 @@ export default function Rewards() {
       {/* 配额 + 日历 */}
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="card p-5">
-          <div className="section-title mb-3">今日 AI 配额</div>
-          <div className="flex items-end gap-2">
-            <div className="text-3xl font-extrabold text-brand-600">{isMember ? '∞' : sum.quota.remaining}</div>
-            <div className="text-sm text-slate-400 mb-1">/ {isMember ? '不限量' : sum.quota.limit} 次可用</div>
+          <div className="flex items-center justify-between mb-3">
+            <div className="section-title">本月功能额度</div>
+            <span className="text-[11px] text-slate-400">按 30 天/月</span>
           </div>
-          <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-brand-400 to-brand-600" style={{ width: `${isMember ? 100 : Math.min(100, (sum.quota.used / Math.max(1, sum.quota.limit)) * 100)}%` }} />
+          <div className="space-y-2.5">
+            {(sum.features || []).map((f: any) => {
+              const pct = Math.min(100, (f.used / Math.max(1, f.limit)) * 100)
+              const over = f.remaining === 0
+              return (
+                <div key={f.feature}>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="text-slate-600 flex items-center gap-1"><Icon name={f.icon} className="w-3.5 h-3.5 text-brand-500" />{f.name}</span>
+                    <span className="text-slate-400">{f.used}/{f.limit}{over && <span className="text-rose-500"> · 超 {f.costPoints} 分/次</span>}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full ${over ? 'bg-rose-400' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} /></div>
+                </div>
+              )
+            })}
           </div>
-          <p className="text-xs text-slate-400 mt-2">已用 {sum.quota.used} 次{sum.quota.bonus > 0 ? ` · 加量包 +${sum.quota.bonus}` : ''}</p>
-          <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">批改 / 口语反馈 / AI 教练均计入配额；可用积分兑换加量包。</p>
+          <p className="text-[11px] text-slate-400 mt-3 leading-relaxed">免费/会员均按月度额度；额度用完后按次消耗积分（规则见下方）。</p>
         </div>
 
         <div className="lg:col-span-2 card p-5">
@@ -158,14 +168,23 @@ export default function Rewards() {
           ) : <div className="text-sm text-slate-400">还没有积分记录，去打卡或学习赚积分吧。</div>}
         </div>
         <div className="card p-5">
-          <div className="section-title mb-3">如何赚积分</div>
-          <ul className="text-sm text-slate-600 space-y-2">
+          <div className="section-title mb-3">积分规则（赚 / 花）</div>
+          <div className="text-[11px] font-semibold text-slate-400 mb-1">赚积分</div>
+          <ul className="text-sm text-slate-600 space-y-1.5">
             <li className="flex justify-between"><span>每日打卡</span><span className="text-brand-600 font-semibold">+5 / 天</span></li>
             <li className="flex justify-between"><span>词汇复习</span><span className="text-brand-600 font-semibold">+2 / 词（日上限 30）</span></li>
             <li className="flex justify-between"><span>词连句训练</span><span className="text-brand-600 font-semibold">+10（日上限 30）</span></li>
             <li className="flex justify-between"><span>写作 AI 批改</span><span className="text-brand-600 font-semibold">+15（每日前 3 次）</span></li>
             <li className="flex justify-between"><span>口语陪练反馈</span><span className="text-brand-600 font-semibold">+10（日上限 20）</span></li>
             <li className="flex justify-between"><span>连续打卡 7 / 30 天</span><span className="text-brand-600 font-semibold">+50 / +200</span></li>
+          </ul>
+          <div className="text-[11px] font-semibold text-slate-400 mt-3 mb-1 pt-2 border-t border-slate-100">超出月度额度后按次消耗积分</div>
+          <ul className="text-sm text-slate-600 space-y-1.5">
+            <li className="flex justify-between"><span>写作 AI 批改</span><span className="text-rose-500 font-semibold">-10 / 次</span></li>
+            <li className="flex justify-between"><span>词连句 AI 批改</span><span className="text-rose-500 font-semibold">-3 / 次</span></li>
+            <li className="flex justify-between"><span>口语陪练反馈</span><span className="text-rose-500 font-semibold">-8 / 次</span></li>
+            <li className="flex justify-between"><span>AI 教练对话</span><span className="text-rose-500 font-semibold">-2 / 条</span></li>
+            <li className="flex justify-between"><span>AI 学习规划</span><span className="text-rose-500 font-semibold">-5 / 次</span></li>
           </ul>
         </div>
       </div>

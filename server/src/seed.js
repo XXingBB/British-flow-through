@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import bcrypt from 'bcryptjs'
 import config from './config.js'
 import { db, initDb, wordsCount } from './db.js'
 
@@ -189,5 +190,19 @@ export function ensureSeed() {
   const w = seedWords()
   const p = seedPrompts()
   const l = seedListening()
-  return { words: w, prompts: p, listening: l }
+  const a = ensureAdmin()
+  return { words: w, prompts: p, listening: l, admin: a }
+}
+
+export function ensureAdmin() {
+  const email = 'admin@bft.com'
+  const exists = db.prepare('SELECT id FROM users WHERE email=?').get(email)
+  if (exists) {
+    db.prepare("UPDATE users SET role='admin' WHERE id=?").run(exists.id)
+    return { exists: true }
+  }
+  const hash = bcrypt.hashSync('admin123456', 10)
+  db.prepare("INSERT INTO users (email, password_hash, nickname, email_verified, role, onboarded) VALUES (?,?,?,1,'admin',1)")
+    .run(email, hash, '平台管理员')
+  return { created: true }
 }

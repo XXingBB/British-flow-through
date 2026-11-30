@@ -6,8 +6,8 @@ const DAILY_CAP = 300
 export const MALL = [
   { id: 'agent_pack', name: 'AI 加量包', desc: '今日 AI 调用额外 +5 次', cost: 50, icon: 'sparkles', kind: 'bonus', value: 5 },
   { id: 'avatar_frame', name: '专属头像框', desc: '点亮学习头像装饰', cost: 100, icon: 'user', kind: 'avatar', value: 'gold' },
-  { id: 'member_1d', name: '会员体验 1 天', desc: '当天解锁不限量 AI 批改/陪练', cost: 200, icon: 'flame', kind: 'member', value: 1 },
-  { id: 'member_3d', name: '会员体验 3 天', desc: '连续 3 天会员权益', cost: 500, icon: 'target', kind: 'member', value: 3 },
+  { id: 'member_1d', name: '会员体验 1 天', desc: '当天享会员级月度功能额度', cost: 200, icon: 'flame', kind: 'member', value: 1 },
+  { id: 'member_3d', name: '会员体验 3 天', desc: '连续 3 天会员级额度', cost: 500, icon: 'target', kind: 'member', value: 3 },
 ]
 
 export function ensurePoints(userId) {

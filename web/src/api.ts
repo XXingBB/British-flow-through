@@ -8,6 +8,7 @@ export interface User {
   examDate: string | null
   accent: string
   onboarded: boolean
+  role?: string
 }
 
 export interface Word {

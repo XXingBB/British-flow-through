@@ -217,6 +217,14 @@ export function initDb() {
     ai_bonus INTEGER DEFAULT 0,
     PRIMARY KEY(user_id, date)
   );
+
+  CREATE TABLE IF NOT EXISTS feature_usage (
+    user_id INTEGER NOT NULL,
+    feature TEXT NOT NULL,
+    month TEXT NOT NULL,
+    count INTEGER DEFAULT 0,
+    PRIMARY KEY(user_id, feature, month)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列
@@ -225,6 +233,7 @@ export function initDb() {
     if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`)
   }
   ensureColumn('sentence_submissions', 'source', 'TEXT')
+  ensureColumn('users', 'role', "TEXT DEFAULT 'user'")
 
   return db
 }

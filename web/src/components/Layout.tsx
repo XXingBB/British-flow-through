@@ -6,7 +6,7 @@ import { Icon } from './ui'
 import CoachDrawer from './CoachDrawer'
 
 const NAV = [
-  { to: '/', label: '首页', icon: 'home' },
+  { to: '/home', label: '首页', icon: 'home' },
   { to: '/vocab', label: '词汇', icon: 'book' },
   { to: '/word-sentence', label: '词连句', icon: 'layers' },
   { to: '/writing', label: '写作', icon: 'pen' },
@@ -18,7 +18,7 @@ const NAV = [
   { to: '/settings', label: '设置', icon: 'settings' },
 ]
 const MOBILE_NAV = [
-  { to: '/', label: '首页', icon: 'home' },
+  { to: '/home', label: '首页', icon: 'home' },
   { to: '/vocab', label: '词汇', icon: 'book' },
   { to: '/writing', label: '写作', icon: 'pen' },
   { to: '/stats', label: '数据', icon: 'chart' },
@@ -63,7 +63,7 @@ export default function Layout() {
         <div className="px-5 h-16 flex items-center"><Logo /></div>
         <nav className="px-3 mt-2 space-y-1 flex-1 overflow-y-auto">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}
+            <NavLink key={n.to} to={n.to} end={n.to === '/home'}
               className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}>
               <Icon name={n.icon} /> <span>{n.label}</span>
             </NavLink>
@@ -103,7 +103,7 @@ export default function Layout() {
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-100 safe-bottom">
         <div className="grid grid-cols-5">
           {MOBILE_NAV.map((n) => {
-            const active = n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to)
+            const active = n.to === '/home' ? loc.pathname === '/home' : loc.pathname.startsWith(n.to)
             return (
               <NavLink key={n.to} to={n.to} className={`flex flex-col items-center gap-0.5 py-2 ${active ? 'text-brand-600' : 'text-slate-400'}`}>
                 <Icon name={n.icon} className="w-[22px] h-[22px]" />
