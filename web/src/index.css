@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-slate-50 text-ink antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 安全区（iPhone 底部） */
+.safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px)); }
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+
+@layer components {
+  .card { @apply bg-white rounded-2xl shadow-card border border-slate-100; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
+           transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none select-none;
+  }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+  .btn-soft { @apply btn bg-brand-50 text-brand-700 hover:bg-brand-100; }
+  .btn-ghost { @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50; }
+  .btn-danger { @apply btn bg-rose-50 text-rose-600 hover:bg-rose-100; }
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[15px] outline-none
+           focus:border-brand-400 focus:ring-4 focus:ring-brand-100 transition placeholder:text-slate-400;
+  }
+  .label { @apply block text-sm font-medium text-slate-600 mb-1.5; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium; }
+  .nav-item {
+    @apply flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-slate-500
+           hover:bg-slate-100 hover:text-slate-900 transition;
+  }
+  .nav-item-active { @apply bg-brand-50 text-brand-700 hover:bg-brand-50 hover:text-brand-700; }
+  .section-title { @apply text-lg font-bold text-slate-900; }
+  .muted { @apply text-slate-500 text-sm; }
+}
+
+/* 隐藏滚动条（横向 tab） */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* 词卡翻转 */
+.flip-card { perspective: 1200px; }
+.flip-inner { transition: transform .55s cubic-bezier(.4,.2,.2,1); transform-style: preserve-3d; }
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+@keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+.animate-floaty { animation: floaty 4s ease-in-out infinite; }

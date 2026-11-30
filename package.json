@@ -1,0 +1,20 @@
+{
+  "name": "british-flow-through",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "British Flow Through — 多端自适应英语学习平台（AI Agent 驱动）",
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"pnpm -C server dev\" \"pnpm -C web dev\"",
+    "server": "pnpm -C server dev",
+    "web": "pnpm -C web dev",
+    "build": "pnpm -C web build",
+    "start": "node server/src/index.js",
+    "seed": "node scripts/seed_db.mjs",
+    "extract": "python scripts/extract_vocab.py"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.1",
+    "playwright-core": "^1.65.1"
+  }
+}

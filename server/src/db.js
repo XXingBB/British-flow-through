@@ -1,0 +1,171 @@
+import { DatabaseSync } from 'node:sqlite'
+import config from './config.js'
+
+export const db = new DatabaseSync(config.dbPath)
+db.exec('PRAGMA journal_mode = WAL;')
+db.exec('PRAGMA foreign_keys = ON;')
+
+export function initDb() {
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    nickname TEXT,
+    email_verified INTEGER DEFAULT 0,
+    exam_goal TEXT,
+    target_score TEXT,
+    exam_date TEXT,
+    accent TEXT DEFAULT 'standard',
+    onboarded INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS email_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    code TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT 'register',
+    expires_at INTEGER NOT NULL,
+    used INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    revoked INTEGER DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS words (
+    id TEXT PRIMARY KEY,
+    word TEXT NOT NULL,
+    phonetic TEXT,
+    pos TEXT,
+    meaning TEXT,
+    exam TEXT NOT NULL,
+    kind TEXT DEFAULT 'word',
+    difficulty TEXT,
+    freq INTEGER,
+    sets INTEGER,
+    exam_hits INTEGER DEFAULT 0,
+    type TEXT,
+    source_table TEXT,
+    related TEXT,
+    tags TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_words_exam ON words(exam, kind);
+  CREATE INDEX IF NOT EXISTS idx_words_word ON words(word);
+
+  CREATE TABLE IF NOT EXISTS user_word_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    word_id TEXT NOT NULL,
+    status TEXT DEFAULT 'new',
+    ease REAL DEFAULT 2.5,
+    interval_days REAL DEFAULT 0,
+    repetitions INTEGER DEFAULT 0,
+    due_at TEXT,
+    last_reviewed_at TEXT,
+    correct_count INTEGER DEFAULT 0,
+    wrong_count INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id, word_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_uwp_user_due ON user_word_progress(user_id, due_at);
+
+  CREATE TABLE IF NOT EXISTS review_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    word_id TEXT NOT NULL,
+    rating INTEGER,
+    prev_interval REAL,
+    new_interval REAL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS daily_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    minutes INTEGER DEFAULT 0,
+    words_learned INTEGER DEFAULT 0,
+    writings INTEGER DEFAULT 0,
+    sentences INTEGER DEFAULT 0,
+    ai_calls INTEGER DEFAULT 0,
+    UNIQUE(user_id, date)
+  );
+
+  CREATE TABLE IF NOT EXISTS writing_prompts (
+    id TEXT PRIMARY KEY,
+    exam TEXT NOT NULL,
+    level TEXT,
+    chinese TEXT NOT NULL,
+    reference TEXT,
+    hint TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS writing_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    prompt_id TEXT,
+    prompt_text TEXT,
+    user_text TEXT,
+    ai_raw TEXT,
+    score REAL,
+    level TEXT,
+    labels_json TEXT,
+    source TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sentence_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    word_id TEXT,
+    word TEXT,
+    step TEXT,
+    user_text TEXT,
+    ai_raw TEXT,
+    score REAL,
+    feedback_json TEXT,
+    source TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS coach_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  `)
+
+  // 轻量迁移：为旧库补齐后加的列
+  const ensureColumn = (table, col, type) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+    if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`)
+  }
+  ensureColumn('sentence_submissions', 'source', 'TEXT')
+
+  return db
+}
+
+/** 首次启动若词库为空则自动灌数据 */
+export function wordsCount() {
+  try {
+    return db.prepare('SELECT COUNT(*) c FROM words').get().c
+  } catch {
+    return 0
+  }
+}
+
+export function getWordById(id) {
+  return db.prepare('SELECT * FROM words WHERE id = ?').get(id)
+}
+
+export default db

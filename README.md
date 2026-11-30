@@ -1,0 +1,172 @@
+# British Flow Through · 英语学习平台
+
+> 多端自适应（手机 / 平板 / PC）的英语学习平台，核心教学法为 **「词连句」 + 「中译英对照写作」 + 「AI 逐句批改」**，由 AI 教练贯穿全程。
+> 覆盖 四六级 / 考研英语（可扩展到托福、雅思）备考场景。基于本地真题词表加工出 **13,333 条**结构化词条。
+
+---
+
+## ✨ 已实现功能（MVP）
+
+| 模块 | 能力 |
+|---|---|
+| 账户 | 邮箱验证码 **注册 / 登录**（QQ 邮箱 SMTP 真实发信）、JWT 鉴权、**HttpOnly Refresh Token 轮换**、找回/退出登录 |
+| 目标设定 | 引导式选择目标考试 / 目标分数 / 考试日期 / 偏好口音 |
+| 词汇学习 | 语境化词卡、翻转看释义、**SM-2 间隔重复**（重来/模糊/认识/很简单）、按考试切换词库 |
+| 词连句 | **词 → 短语 → 句子 → 段落** 三阶训练，每步 AI/规则即时反馈（语法问题、修改建议、参考表达） |
+| 中译英写作 | 分级题库（句子/段落/作文）、提交后 **AI 逐句批注**（语法/用词/表达三类标签）+ 四维评分 + 亮点与提档建议 + 参考译文 |
+| 学习数据 | 六维能力雷达图、词汇掌握度、近 14 天趋势、连续打卡、写作水平 |
+| AI 教练 | 全局悬浮入口，多轮对话答疑 + 学习规划建议（DeepSeek，未配 Key 时规则兜底） |
+| 多端适配 | 一套响应式 UI 自适应手机 / 平板 / PC：移动端底部 Tab + 悬浮教练，桌面端左侧导航；**PWA**（可"添加到主屏幕"当 App） |
+
+演示账号：`demo@bft.com` / `demo123456`（已预置学习数据）。
+
+---
+
+## 🧱 技术栈
+
+- **前端**：React 18 + Vite 5 + TypeScript + TailwindCSS 3 + React Router 6 + PWA（自建 Service Worker）
+- **后端**：Node.js（Express 4，ESM）+ **Node 内置 `node:sqlite`**（零原生依赖）
+- **鉴权**：JWT Access Token + **HttpOnly Refresh Token 轮换**（DB 版本化，对应 Redis 轮换的轻量落地）
+- **邮件**：Nodemailer + QQ 邮箱 SMTP（SSL 465）
+- **AI**：DeepSeek（OpenAI 兼容接口），可插拔 `provider` 抽象 + **规则兜底**（无 Key 也能跑）
+- **数据**：Python（pypdf + pdfplumber）把 6 份 PDF 词表抽取为 JSON，再由 Node 灌入 SQLite
+
+> 为什么不是 Next.js + FastAPI + PostgreSQL + Redis？
+> 参考项目 FreeLingo 的 **架构思想**（monorepo 分层、JWT+Refresh 轮换、SMTP 邮件验证、LLM 抽象、SM-2）已完整照搬；但由于本机为纯 Windows、无 Docker/PG/Redis，改用 **Node + SQLite** 落地，做到 `一键启动、零外部依赖`。规模化时可平滑迁移 PG/Redis（接口与分层已解耦）。
+
+---
+
+## 🗂 目录结构
+
+```
+British-flow-through/
+├─ data/
+│  ├─ sources/            # 原始 6 份 PDF 词表
+│  ├─ vocab/              # 抽取的结构化词库 JSON（cet4 / cet6 / kaoyan_* 6 份）
+│  ├─ app.db              # SQLite 运行库（首次启动自动灌入）
+│  └─ shots/              # 多端界面截图
+├─ scripts/
+│  ├─ extract_vocab.py    # PDF → JSON 抽取脚本
+│  └─ seed_db.mjs         # JSON → SQLite 灌库
+├─ server/
+│  └─ src/
+│     ├─ index.js         # Express 入口（含 SPA 静态托管）
+│     ├─ config.js db.js  # 配置 / SQLite Schema
+│     ├─ auth.js          # JWT + Refresh 轮换 + 鉴权中间件
+│     ├─ mailer.js        # QQ SMTP 验证码邮件
+│     ├─ ai.js            # DeepSeek 抽象 + 写作/词连句批改 + 规则兜底
+│     ├─ srs.js           # SM-2 调度
+│     ├─ seed.js          # 词库/题库灌入
+│     └─ routes/          # auth.routes / core.routes
+├─ web/
+│  └─ src/
+│     ├─ App.tsx store.tsx api.ts
+│     ├─ components/      # Layout / CoachDrawer / ui
+│     └─ pages/           # Login Onboarding Dashboard Vocab WordSentence Writing Stats Settings
+├─ start.ps1              # Windows 一键启动
+├─ .env / .env.example    # 环境变量（SMTP / JWT / AI）
+└─ pnpm-workspace.yaml
+```
+
+---
+
+## 🚀 快速开始
+
+**前置**：Node.js 20+（推荐 22/24）。本机若未装 Node，`start.ps1` 会自动回退到内置运行时。
+
+```powershell
+# 方式一：一键启动（Windows）
+.\start.ps1
+# → 自动安装依赖、构建前端、灌词库、打开 http://localhost:4000
+
+# 方式二：手动（开发热更新）
+pnpm install
+pnpm dev            # 同时启动 API(4000) + Vite 前端(5173)，浏览器访问 http://localhost:5173
+
+# 生产模式
+pnpm build          # 构建 web/dist
+pnpm start          # Express 同端口托管 SPA + API，访问 http://localhost:4000
+```
+
+### 环境变量（`.env`）
+
+已在 `.env` 中预置 QQ 邮箱 SMTP（发件账号 `768335866@qq.com` + 授权码）与 JWT 密钥。
+**若要启用真正的 DeepSeek 大模型批改**，只需补一行：
+
+```
+DEEPSEEK_API_KEY=sk-你的DeepSeek密钥
+```
+
+未配置时，写作批改 / AI 教练使用内置**规则引擎兜底**，功能照常可用。
+
+---
+
+## 🧪 数据加工
+
+```bash
+python scripts/extract_vocab.py     # 需 pypdf、pdfplumber
+node scripts/seed_db.mjs --force    # 重新灌库
+```
+
+| 词表 | 条数 | 说明 |
+|---|---|---|
+| 大学英语四级（带音标） | 4,368 | 序号/单词/音标/释义 |
+| 大学英语六级 | 2,078 | 单词/词性/释义 |
+| 考研英语大纲考频 | 3,988 | 词频/套数/考点/真题义/难度 |
+| 考研熟词僻义 | 308 | 僻义标注 |
+| 考研考点词 | 1,525 | 当考点次数 |
+| 考研词组短语 | 1,066 | 句型/习语 |
+
+> 各表条数与官方口径一致（如考研大纲 3,988、考点词 1,525、词组 1,066、熟词僻义 308）。
+
+---
+
+## 🔌 主要 API
+
+```
+POST /api/auth/send-code   发送邮箱验证码
+POST /api/auth/register    注册
+POST /api/auth/login       登录
+POST /api/auth/refresh     刷新令牌（HttpOnly Cookie）
+GET  /api/auth/me          当前用户
+
+PUT  /api/user/profile     更新资料/目标
+POST /api/user/onboarding  首次目标设定
+
+GET  /api/vocab/due        今日待学（到期复习 + 新词）
+POST /api/vocab/:id/review SM-2 复习评分
+GET  /api/vocab/list       词库浏览/搜索
+
+GET  /api/practice/writing/prompts   写作题库
+POST /api/practice/writing/grade     写作 AI 批改
+POST /api/practice/sentence          词连句批改
+
+GET  /api/stats/overview   数据看板
+POST /api/coach/chat       AI 教练对话
+GET  /api/system/status    平台状态（AI/词库）
+```
+
+---
+
+## 📱 多端适配说明
+
+- **断点**：移动端（<768）底部 5 Tab + 悬浮 AI 教练；平板/桌面（≥768）左侧固定导航 + 内容区。
+- **触控优化**：`active:scale`、`safe-area-inset`、横向 Tab 隐藏滚动条。
+- **PWA**：`manifest.webmanifest` + `sw.js`，支持"添加到主屏幕"、离线壳缓存。
+
+---
+
+## ⚠️ 已知边界与后续
+
+- 语音/听力/口语评分模块（PRD V1.5）尚未实现，音频与 ASR/发音评测可接云服务。
+- iOS 原生打包需 macOS（当前为响应式 Web/PWA，可直接在各端浏览器使用）。
+- AI 批改质量取决于所配模型；规则兜底仅作演示与成本控制。
+- 内容版权：真题原文版权归主办方，当前仅用于词汇/词频维度，正式运营前需法务确认。
+
+---
+
+## 🙏 开源与参考
+
+架构参考 5 个优秀开源项目，取长补短（详见 `docs/architecture.md`）：
+qwerty-learner、TypeWords、XIAOJUSURVEY、FreeLingo、考公私塾。
+词库思路致敬 ECDICT（MIT）、Word Atlas（CC BY 4.0）。

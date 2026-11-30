@@ -1,0 +1,15 @@
+{
+  "name": "British Flow Through · 英语学习平台",
+  "short_name": "BFT 英语",
+  "description": "词连句 · 中译英写作 · AI 教练驱动的多端英语学习平台",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#203fe0",
+  "icons": [
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

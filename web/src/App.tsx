@@ -1,0 +1,54 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { ReactNode } from 'react'
+import { useAuth } from './store'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Onboarding from './pages/Onboarding'
+import Dashboard from './pages/Dashboard'
+import Vocab from './pages/Vocab'
+import WordSentence from './pages/WordSentence'
+import Writing from './pages/Writing'
+import Stats from './pages/Stats'
+import Settings from './pages/Settings'
+
+function Splash() {
+  return (
+    <div className="min-h-screen grid place-items-center bg-gradient-to-br from-brand-600 to-brand-800 text-white">
+      <div className="text-center animate-pop">
+        <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur grid place-items-center mx-auto mb-4 text-3xl font-black">B</div>
+        <div className="text-xl font-extrabold tracking-tight">British Flow Through</div>
+        <div className="text-white/60 text-sm mt-1">正在加载…</div>
+      </div>
+    </div>
+  )
+}
+
+function Guard({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  const loc = useLocation()
+  if (loading) return <Splash />
+  if (!user) return <Navigate to="/login" replace />
+  if (!user.onboarded && loc.pathname !== '/onboarding') return <Navigate to="/onboarding" replace />
+  return <>{children}</>
+}
+
+export default function App() {
+  const { user, loading } = useAuth()
+  if (loading) return <Splash />
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route path="/onboarding" element={user ? <Onboarding /> : <Navigate to="/login" replace />} />
+      <Route element={<Guard><Layout /></Guard>}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/vocab" element={<Vocab />} />
+        <Route path="/word-sentence" element={<WordSentence />} />
+        <Route path="/writing" element={<Writing />} />
+        <Route path="/stats" element={<Stats />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
+    </Routes>
+  )
+}

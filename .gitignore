@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.env.local
+data/app.db
+data/app.db-*
+data/_*.txt
+data/_*.json
+web/dist/
+.DS_Store
