@@ -67,7 +67,7 @@ export default function Writing() {
           <div className="text-sm font-semibold text-slate-500 px-1">选择题目</div>
           {prompts.map((p) => (
             <button key={p.id} onClick={() => { setSel(p); setResult(null); setText('') }}
-              className={`w-full text-left card p-4 transition min-w-0 ${sel?.id === p.id ? 'ring-2 ring-brand-500' : 'hover:shadow-md'}`}>
+              className={`w-full text-left card p-4 transition min-w-0 border-2 ${sel?.id === p.id ? 'border-brand-500 bg-brand-50/40 shadow-sm' : 'border-transparent hover:shadow-md'}`}>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="chip bg-brand-50 text-brand-600">{LEVEL_LABEL[p.level] || p.level}</span>
                 <span className="text-[11px] text-slate-400">{EXAM_LABEL[p.exam]}</span>
