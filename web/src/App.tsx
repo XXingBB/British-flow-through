@@ -13,6 +13,7 @@ import Settings from './pages/Settings'
 import Listening from './pages/Listening'
 import Speaking from './pages/Speaking'
 import Plan from './pages/Plan'
+import Rewards from './pages/Rewards'
 
 function Splash() {
   return (
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/listening" element={<Listening />} />
         <Route path="/speaking" element={<Speaking />} />
         <Route path="/plan" element={<Plan />} />
+        <Route path="/rewards" element={<Rewards />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

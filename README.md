@@ -18,6 +18,7 @@
 | 听力精听 | 多口音（英式/美式/标准）TTS 朗读、0.75x–1.2x 变速、字幕遮挡、逐句跟读与相似度评分（浏览器语音识别） |
 | 口语陪练 | 模拟雅思/托福/英文面试/日常场景的 **AI 考官**多轮对练，结束后给出流利度/连贯度/词汇/语法/发音反馈与参考分档 |
 | AI 学习规划 | 基于画像与学习数据 **生成 7 天可执行计划**（AI/规则兜底），任务可跳转对应模块，首页联动展示本周目标 |
+| 积分激励 | **每日打卡**（连续 7/30 天奖励）+ 学习行为积分（每日封顶 300）+ **积分商城**（AI 加量包/会员体验/头像框）+ **会员分层**与 AI 配额联动 |
 | AI 教练 | 全局悬浮入口，多轮对话答疑 + 学习规划建议（DeepSeek，未配 Key 时规则兜底） |
 | 多端适配 | 一套响应式 UI 自适应手机 / 平板 / PC：移动端底部 Tab + 悬浮教练，桌面端左侧导航；**PWA**（可"添加到主屏幕"当 App） |
 
@@ -153,6 +154,12 @@ POST /api/practice/speaking/reply     口语陪练：AI 考官回复
 POST /api/practice/speaking/feedback  口语陪练：生成反馈
 POST /api/plan/generate               AI 生成一周学习计划
 GET  /api/plan/current                当前学习计划
+
+GET  /api/rewards/summary             积分/打卡/会员/配额概览
+POST /api/rewards/checkin             每日打卡
+GET  /api/rewards/mall                积分商城
+POST /api/rewards/redeem              兑换商品
+POST /api/member/upgrade              开通/续费会员（演示）
 ```
 
 ---

@@ -3,6 +3,7 @@ import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
 import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, hasKey } from '../ai.js'
+import * as RW from '../rewards.js'
 
 const router = express.Router()
 router.use(requireAuth)
@@ -127,7 +128,8 @@ router.post('/vocab/:id/review', (req, res) => {
   db.prepare('INSERT INTO review_logs (user_id, word_id, rating, prev_interval, new_interval) VALUES (?,?,?,?,?)')
     .run(req.user.id, w.id, rating, prev?.interval_days ?? 0, next.interval_days)
   bumpDaily(req.user.id, 'words_learned', 1, 1)
-  res.json({ ok: true, next })
+  const pts = RW.addPoints(req.user.id, { action: 'vocab', points: 2, maxPerDay: 30, note: '词汇复习' })
+  res.json({ ok: true, next, awardedPoints: pts })
 })
 
 router.get('/vocab-progress/stats', (req, res) => {
@@ -148,6 +150,8 @@ router.get('/practice/writing/prompts', (req, res) => {
 })
 
 router.post('/practice/writing/grade', wrap(async (req, res) => {
+  const q = RW.canUseAi(req.user.id)
+  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
   const { promptId, text } = req.body || {}
   if (!text || text.trim().length < 5) return res.status(400).json({ error: '请先写下你的译文/作文' })
   const prompt = promptId ? db.prepare('SELECT * FROM writing_prompts WHERE id = ?').get(promptId) : null
@@ -165,6 +169,7 @@ router.post('/practice/writing/grade', wrap(async (req, res) => {
       result.score ?? null, result.level || '', JSON.stringify(labels), result.source || 'rule')
   bumpDaily(req.user.id, 'writings', 1, 4)
   bumpDaily(req.user.id, 'ai_calls', 1)
+  RW.addPoints(req.user.id, { action: 'writing', points: 15, maxTimesPerDay: 3, note: '写作批改' })
   res.json({ result, prompt })
 }))
 
@@ -193,6 +198,7 @@ router.post('/practice/sentence', wrap(async (req, res) => {
       VALUES (?,?,?,?,?,?,?,?,?)`)
     .run(req.user.id, w.id, w.word, step, text, JSON.stringify(result), result.score ?? null, JSON.stringify(result), result.source || 'rule')
   bumpDaily(req.user.id, 'sentences', 1, 2)
+  RW.addPoints(req.user.id, { action: 'sentence', points: 10, maxPerDay: 30, note: '词连句训练' })
   res.json({ result, word: mapWord(w) })
 }))
 
@@ -268,6 +274,8 @@ router.get('/stats/daily', (req, res) => {
 
 // ---------- AI 教练 ----------
 router.post('/coach/chat', wrap(async (req, res) => {
+  const q = RW.canUseAi(req.user.id)
+  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
   const messages = Array.isArray(req.body?.messages) ? req.body.messages : []
   const clean = messages.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
@@ -309,6 +317,8 @@ function cleanMsgs(messages) {
 }
 
 router.post('/practice/speaking/reply', wrap(async (req, res) => {
+  const q = RW.canUseAi(req.user.id)
+  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
   if (!msgs.length) return res.status(400).json({ error: '消息不能为空' })
@@ -319,6 +329,8 @@ router.post('/practice/speaking/reply', wrap(async (req, res) => {
 }))
 
 router.post('/practice/speaking/feedback', wrap(async (req, res) => {
+  const q = RW.canUseAi(req.user.id)
+  if (!q.ok) return res.status(403).json({ error: '今日 AI 次数已用完，可在「积分激励」兑换加量包或开通会员', code: 'QUOTA' })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
   const feedback = await speakingFeedback({ scenario, messages: msgs })
@@ -326,6 +338,8 @@ router.post('/practice/speaking/feedback', wrap(async (req, res) => {
   db.prepare('INSERT INTO speaking_sessions (user_id, scenario, messages_json, feedback_json, source) VALUES (?,?,?,?,?)')
     .run(req.user.id, scenario, JSON.stringify(msgs), JSON.stringify(labels), feedback.source || 'rule')
   bumpDaily(req.user.id, 'sentences', 1, 2)
+  bumpDaily(req.user.id, 'ai_calls', 1)
+  RW.addPoints(req.user.id, { action: 'speaking', points: 10, maxPerDay: 20, note: '口语陪练' })
   res.json({ feedback })
 }))
 
@@ -348,6 +362,39 @@ router.post('/plan/generate', wrap(async (req, res) => {
 router.get('/plan/current', (req, res) => {
   const row = db.prepare('SELECT * FROM user_plans WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
   res.json({ plan: row ? safeJson(row.content_json) : null, createdAt: row?.created_at || null })
+})
+
+// ---------- 激励 / 积分 / 会员 ----------
+router.get('/rewards/summary', (req, res) => {
+  const recent = db.prepare('SELECT action, points, note, date, created_at FROM point_logs WHERE user_id=? ORDER BY id DESC LIMIT 8').all(req.user.id)
+  res.json({ ...RW.summary(req.user.id), recentLogs: recent })
+})
+
+router.post('/rewards/checkin', (req, res) => {
+  const r = RW.checkin(req.user.id)
+  res.json({ ...r, summary: RW.summary(req.user.id) })
+})
+
+router.get('/rewards/mall', (req, res) => {
+  res.json({ items: RW.MALL, points: RW.getPoints(req.user.id) })
+})
+
+router.post('/rewards/redeem', (req, res) => {
+  const item = RW.MALL.find((x) => x.id === req.body?.itemId)
+  if (!item) return res.status(400).json({ error: '商品不存在' })
+  const spent = RW.spendPoints(req.user.id, item.cost, '兑换：' + item.name)
+  if (!spent) return res.status(400).json({ error: '积分不足', code: 'NO_POINTS' })
+  if (item.kind === 'bonus') RW.grantBonus(req.user.id, item.value)
+  else if (item.kind === 'member') RW.upgradeMembership(req.user.id, item.value)
+  else if (item.kind === 'avatar') RW.setAvatar(req.user.id, item.value)
+  db.prepare('INSERT INTO redeem_logs (user_id, item_id, cost) VALUES (?,?,?)').run(req.user.id, item.id, item.cost)
+  res.json({ ok: true, item, summary: RW.summary(req.user.id) })
+})
+
+router.post('/member/upgrade', (req, res) => {
+  const days = Number(req.body?.days) || 30
+  const member = RW.upgradeMembership(req.user.id, days)
+  res.json({ ok: true, member, message: `已开通 ${days} 天会员（演示，未接入真实支付）` })
 })
 
 export default router

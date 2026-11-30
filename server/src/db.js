@@ -171,6 +171,52 @@ export function initDb() {
     source TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS user_points (
+    user_id INTEGER PRIMARY KEY,
+    balance INTEGER DEFAULT 0,
+    total_earned INTEGER DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS point_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    action TEXT,
+    points INTEGER,
+    note TEXT,
+    date TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS checkins (
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    streak INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY(user_id, date)
+  );
+
+  CREATE TABLE IF NOT EXISTS memberships (
+    user_id INTEGER PRIMARY KEY,
+    tier TEXT DEFAULT 'free',
+    expires_at TEXT,
+    avatar TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS redeem_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    item_id TEXT,
+    cost INTEGER,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS user_bonus (
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    ai_bonus INTEGER DEFAULT 0,
+    PRIMARY KEY(user_id, date)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列

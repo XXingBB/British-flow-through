@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store'
-import { EXAM_LABEL } from '../api'
+import { api, EXAM_LABEL } from '../api'
 import { Icon } from './ui'
 import CoachDrawer from './CoachDrawer'
 
@@ -13,6 +13,7 @@ const NAV = [
   { to: '/listening', label: '听力', icon: 'ear' },
   { to: '/speaking', label: '口语', icon: 'bot' },
   { to: '/plan', label: '学习规划', icon: 'target' },
+  { to: '/rewards', label: '积分激励', icon: 'flame' },
   { to: '/stats', label: '数据', icon: 'chart' },
   { to: '/settings', label: '设置', icon: 'settings' },
 ]
@@ -41,8 +42,13 @@ function Logo({ compact }: { compact?: boolean }) {
 export default function Layout() {
   const { user, logout } = useAuth()
   const [coachOpen, setCoachOpen] = useState(false)
+  const [points, setPoints] = useState(0)
   const nav = useNavigate()
   const loc = useLocation()
+
+  useEffect(() => {
+    api.get('/rewards/summary').then((d) => setPoints(d.points?.balance ?? 0)).catch(() => {})
+  }, [loc.pathname])
 
   useEffect(() => {
     const h = () => setCoachOpen(true)
@@ -68,7 +74,7 @@ export default function Layout() {
             <div className="w-9 h-9 rounded-full bg-brand-100 text-brand-700 grid place-items-center font-bold">{(user?.nickname || 'U').slice(0, 1).toUpperCase()}</div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold text-slate-800 truncate">{user?.nickname || '同学'}</div>
-              <div className="text-[11px] text-slate-400 truncate">{user?.examGoal ? EXAM_LABEL[user.examGoal] : '未设置目标'}</div>
+              <div className="text-[11px] text-slate-400 truncate">{user?.examGoal ? EXAM_LABEL[user.examGoal] : '未设置目标'} · {points} 积分</div>
             </div>
             <button onClick={async () => { await logout(); nav('/login') }} className="p-2 text-slate-400 hover:text-rose-500" title="退出登录"><Icon name="logout" className="w-[18px] h-[18px]" /></button>
           </div>
