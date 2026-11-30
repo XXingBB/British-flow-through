@@ -84,4 +84,105 @@ router.get('/content', (req, res) => {
   })
 })
 
+// ---------- 词汇管理（增删改查 / 批量导入） ----------
+router.get('/words', (req, res) => {
+  const q = (req.query.q || '').trim()
+  const exam = req.query.exam || ''
+  const limit = Math.min(Number(req.query.limit) || 20, 100)
+  const offset = Number(req.query.offset) || 0
+  const where = []; const args = []
+  if (q) { where.push('(word LIKE ? OR meaning LIKE ?)'); args.push(`%${q}%`, `%${q}%`) }
+  if (exam) { where.push('exam = ?'); args.push(exam) }
+  const wsql = where.length ? 'WHERE ' + where.join(' AND ') : ''
+  const total = db.prepare(`SELECT COUNT(*) c FROM words ${wsql}`).get(...args).c
+  const items = db.prepare(`SELECT id, word, phonetic, pos, meaning, exam, kind, difficulty, freq, tags FROM words ${wsql} ORDER BY rowid DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
+  res.json({ total, items })
+})
+
+function wordPayload(b) {
+  return {
+    word: (b.word || '').trim(),
+    phonetic: b.phonetic || '',
+    pos: b.pos || '',
+    meaning: b.meaning || '',
+    exam: b.exam || 'cet4',
+    kind: b.kind || 'word',
+    difficulty: b.difficulty || '',
+    tags: Array.isArray(b.tags) ? JSON.stringify(b.tags) : (b.tags || '[]'),
+  }
+}
+
+router.post('/words', (req, res) => {
+  const p = wordPayload(req.body || {})
+  if (!p.word) return res.status(400).json({ error: '单词不能为空' })
+  const id = req.body?.id || `${p.exam}-${Date.now()}${Math.floor(Math.random() * 100)}`
+  const exists = db.prepare('SELECT id FROM words WHERE id=?').get(id)
+  if (exists) return res.status(409).json({ error: '词条ID已存在' })
+  db.prepare(`INSERT INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table)
+    VALUES (?,?,?,?,?,?,?,?,?,'admin')`).run(id, p.word, p.phonetic, p.pos, p.meaning, p.exam, p.kind, p.difficulty, p.tags)
+  res.json({ ok: true, id })
+})
+
+router.put('/words/:id', (req, res) => {
+  const cur = db.prepare('SELECT * FROM words WHERE id=?').get(req.params.id)
+  if (!cur) return res.status(404).json({ error: '词条不存在' })
+  const p = wordPayload({ ...cur, ...req.body })
+  db.prepare('UPDATE words SET word=?, phonetic=?, pos=?, meaning=?, exam=?, kind=?, difficulty=?, tags=? WHERE id=?')
+    .run(p.word, p.phonetic, p.pos, p.meaning, p.exam, p.kind, p.difficulty, p.tags, req.params.id)
+  res.json({ ok: true })
+})
+
+router.delete('/words/:id', (req, res) => {
+  db.prepare('DELETE FROM words WHERE id=?').run(req.params.id)
+  res.json({ ok: true })
+})
+
+router.post('/words/import', (req, res) => {
+  const { exam = 'cet4', text = '' } = req.body || {}
+  const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  if (!lines.length) return res.status(400).json({ error: '没有可导入的内容' })
+  const stmt = db.prepare(`INSERT OR IGNORE INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table)
+    VALUES (?,?,?,?,?,?,?,?,?,'admin-import')`)
+  let ok = 0
+  db.exec('BEGIN')
+  try {
+    lines.forEach((line, i) => {
+      const parts = line.split(/\t|\s{2,}|,|，/).map((x) => x.trim()).filter(Boolean)
+      const word = parts[0]
+      if (!word) return
+      const meaning = parts.slice(1).join(' ') || ''
+      const id = `${exam}-imp-${Date.now()}-${i}`
+      stmt.run(id, word, '', '', meaning, exam, 'word', '', '[]')
+      ok++
+    })
+    db.exec('COMMIT')
+  } catch (e) { db.exec('ROLLBACK'); throw e }
+  res.json({ ok: true, imported: ok })
+})
+
+// ---------- 官网内容管理 ----------
+router.get('/site', (req, res) => {
+  res.json({ items: db.prepare('SELECT * FROM site_content ORDER BY sort, id').all() })
+})
+router.post('/site', (req, res) => {
+  const b = req.body || {}
+  if (!b.title && !b.content) return res.status(400).json({ error: '标题或内容至少填一个' })
+  const info = db.prepare('INSERT INTO site_content (slot, title, content, link, sort, active) VALUES (?,?,?,?,?,?)')
+    .run(b.slot || 'announcement', b.title || '', b.content || '', b.link || '', Number(b.sort) || 0, b.active === 0 ? 0 : 1)
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+router.put('/site/:id', (req, res) => {
+  const b = req.body || {}
+  const cur = db.prepare('SELECT * FROM site_content WHERE id=?').get(req.params.id)
+  if (!cur) return res.status(404).json({ error: '内容不存在' })
+  db.prepare("UPDATE site_content SET slot=?, title=?, content=?, link=?, sort=?, active=?, updated_at=datetime('now') WHERE id=?")
+    .run(b.slot ?? cur.slot, b.title ?? cur.title, b.content ?? cur.content, b.link ?? cur.link,
+      b.sort ?? cur.sort, b.active ?? cur.active, req.params.id)
+  res.json({ ok: true })
+})
+router.delete('/site/:id', (req, res) => {
+  db.prepare('DELETE FROM site_content WHERE id=?').run(req.params.id)
+  res.json({ ok: true })
+})
+
 export default router

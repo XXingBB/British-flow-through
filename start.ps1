@@ -51,6 +51,8 @@ Write-Host "检查/灌入词库…" -ForegroundColor Cyan
 & $nodeExe (Join-Path $here 'scripts\seed_db.mjs')
 
 # 5. 打开浏览器并启动服务
-Write-Host "启动服务：http://localhost:4000" -ForegroundColor Green
+Write-Host "启动学习平台：http://localhost:4000" -ForegroundColor Green
+Write-Host "启动后台管理：http://localhost:4100/admin" -ForegroundColor Green
+Start-Process $nodeExe "server\src\admin-server.js" -WorkingDirectory $here -WindowStyle Hidden | Out-Null
 Start-Process "http://localhost:4000" | Out-Null
 & $nodeExe (Join-Path $here 'server\src\index.js')

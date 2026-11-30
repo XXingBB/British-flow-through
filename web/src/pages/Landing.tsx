@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api } from '../api'
 import { Icon } from '../components/ui'
 
 const FEATURES = [
@@ -26,6 +28,14 @@ const FAQ = [
 ]
 
 export default function Landing() {
+  const [site, setSite] = useState<any>({ announcement: [], entries: [], banners: [] })
+  useEffect(() => { api.get('/site').then(setSite).catch(() => {}) }, [])
+  const entries = (site.entries && site.entries.length) ? site.entries : [
+    { title: '词连句', content: '词 → 句 → 段', link: '/login' },
+    { title: 'AI 写作批改', content: '逐句批注', link: '/login' },
+    { title: '听力精听', content: '三套口音', link: '/login' },
+    { title: 'AI 口语陪练', content: '模拟考官', link: '/login' },
+  ]
   return (
     <div className="bg-white text-ink">
       {/* 导航 */}
@@ -47,6 +57,12 @@ export default function Landing() {
           </div>
         </div>
       </header>
+
+      {site.announcement?.[0] && (
+        <div className="bg-brand-600 text-white">
+          <div className="max-w-6xl mx-auto px-5 py-2 text-center text-sm">{site.announcement[0].title}：{site.announcement[0].content}</div>
+        </div>
+      )}
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-gradient-to-b from-brand-50/60 to-white">
@@ -83,6 +99,29 @@ export default function Landing() {
             <div className="absolute -right-4 top-8 hidden sm:flex items-center gap-2 bg-white rounded-xl shadow-lg border border-slate-100 px-3 py-2">
               <span className="text-lg">🔥</span><div><div className="text-[10px] text-slate-400">连续打卡</div><div className="font-bold text-slate-800 text-sm">14 天</div></div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 返回学习 / 学习入口 */}
+      <section id="return" className="max-w-6xl mx-auto px-5 py-14">
+        <div className="rounded-3xl border border-brand-100 bg-brand-50/50 p-7 md:p-9 grid md:grid-cols-2 gap-7 items-center">
+          <div>
+            <span className="chip bg-white text-brand-600 mb-3">学员专区</span>
+            <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900">已是学员？继续你的学习</h2>
+            <p className="text-slate-500 mt-2 leading-relaxed">登录后立即回到学习台，继续上次的进度、今日任务与 AI 教练。</p>
+            <div className="flex flex-wrap gap-3 mt-5">
+              <Link to="/login" className="btn-primary !px-5 !py-2.5">进入学习台 <Icon name="arrow" className="w-4 h-4" /></Link>
+              <a href="#features" className="btn-ghost !px-5 !py-2.5">了解功能</a>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {entries.slice(0, 4).map((e: any, i: number) => (
+              <Link key={i} to={e.link || '/login'} className="card p-4 hover:shadow-md transition min-w-0">
+                <div className="font-bold text-slate-800 text-sm">{e.title}</div>
+                <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{e.content}</div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

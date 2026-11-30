@@ -191,7 +191,8 @@ export function ensureSeed() {
   const p = seedPrompts()
   const l = seedListening()
   const a = ensureAdmin()
-  return { words: w, prompts: p, listening: l, admin: a }
+  const s = seedSiteContent()
+  return { words: w, prompts: p, listening: l, admin: a, site: s }
 }
 
 export function ensureAdmin() {
@@ -205,4 +206,19 @@ export function ensureAdmin() {
   db.prepare("INSERT INTO users (email, password_hash, nickname, email_verified, role, onboarded) VALUES (?,?,?,1,'admin',1)")
     .run(email, hash, '平台管理员')
   return { created: true }
+}
+
+const SITE_SEED = [
+  { slot: 'announcement', title: '新用户福利', content: '注册即送免费体验额度，完成每日打卡还能赚积分兑换 AI 加量包。', link: '/login', sort: 1 },
+  { slot: 'entry', title: '词连句', content: '词 → 短语 → 句子 → 段落，AI 逐步反馈。', link: '/word-sentence', sort: 1 },
+  { slot: 'entry', title: 'AI 写作批改', content: '先写后对照，逐句批注 + 四维评分。', link: '/writing', sort: 2 },
+  { slot: 'entry', title: 'AI 口语陪练', content: '模拟雅思考官，多轮对练并给出反馈。', link: '/speaking', sort: 3 },
+]
+
+export function seedSiteContent() {
+  const n = db.prepare('SELECT COUNT(*) c FROM site_content').get().c
+  if (n > 0) return { skipped: true, count: n }
+  const stmt = db.prepare('INSERT INTO site_content (slot, title, content, link, sort) VALUES (?,?,?,?,?)')
+  for (const s of SITE_SEED) stmt.run(s.slot, s.title, s.content, s.link, s.sort)
+  return { count: SITE_SEED.length }
 }

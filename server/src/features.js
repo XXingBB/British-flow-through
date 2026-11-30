@@ -68,8 +68,8 @@ export function consumeFeature(userId, feature) {
   const pts = getPoints(userId).balance
   if (pts < cfg.costPoints) {
     return {
-      ok: false, code: 'QUOTA', charged: 0, costPoints: cfg.costPoints, balance: pts,
-      reason: `本月${member ? '会员' : '免费'}额度已用完（${used}/${limit}）。本次需 ${cfg.costPoints} 积分，当前余额 ${pts}。可通过学习赚积分或升级会员。`,
+      ok: false, code: 'INSUFFICIENT_POINTS', charged: 0, costPoints: cfg.costPoints, balance: pts,
+      reason: `积分不足，请开通会员。（本次「${cfg.name}」需 ${cfg.costPoints} 积分，当前余额 ${pts}；也可通过打卡/学习赚取积分）`,
       usage: { limit, used, remaining: 0 }, isMember: member,
     }
   }

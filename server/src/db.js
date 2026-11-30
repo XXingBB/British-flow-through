@@ -225,6 +225,17 @@ export function initDb() {
     count INTEGER DEFAULT 0,
     PRIMARY KEY(user_id, feature, month)
   );
+
+  CREATE TABLE IF NOT EXISTS site_content (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slot TEXT DEFAULT 'announcement',
+    title TEXT,
+    content TEXT,
+    link TEXT,
+    sort INTEGER DEFAULT 0,
+    active INTEGER DEFAULT 1,
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列

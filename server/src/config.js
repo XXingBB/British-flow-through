@@ -13,6 +13,7 @@ const env = process.env
 export const config = {
   root: ROOT,
   port: Number(env.PORT || 4000),
+  adminPort: Number(env.ADMIN_PORT || 4100),
   webOrigin: env.WEB_ORIGIN || 'http://localhost:5173',
   dbPath: path.join(ROOT, 'data', 'app.db'),
   devShowCode: String(env.DEV_SHOW_CODE ?? 'true') !== 'false',

@@ -1,0 +1,57 @@
+import path from 'node:path'
+import fs from 'node:fs'
+import express from 'express'
+import cors from 'cors'
+import cookieParser from 'cookie-parser'
+import config from './config.js'
+import { db, initDb } from './db.js'
+import { ensureSeed } from './seed.js'
+import authRoutes from './routes/auth.routes.js'
+import coreRoutes from './routes/core.routes.js'
+import adminRoutes from './routes/admin.routes.js'
+import { hasKey } from './ai.js'
+import { smtpConfigured } from './mailer.js'
+
+initDb()
+export const seed = ensureSeed()
+
+process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e))
+process.on('uncaughtException', (e) => console.error('[uncaughtException]', e))
+
+export function createApp({ adminMode = false } = {}) {
+  const app = express()
+  app.use(cors({ origin: true, credentials: true }))
+  app.use(express.json({ limit: '2mb' }))
+  app.use(cookieParser())
+
+  app.get('/api/health', (req, res) => {
+    res.json({ ok: true, service: 'british-flow-through', aiEnabled: hasKey(), smtp: smtpConfigured(), seed })
+  })
+
+  // 官网动态内容（公开）
+  app.get('/api/site', (req, res) => {
+    const rows = db.prepare('SELECT * FROM site_content WHERE active=1 ORDER BY sort, id').all()
+    res.json({
+      announcement: rows.filter((r) => r.slot === 'announcement'),
+      entries: rows.filter((r) => r.slot === 'entry'),
+      banners: rows.filter((r) => r.slot === 'banner'),
+    })
+  })
+
+  app.use('/api/auth', authRoutes)
+  app.use('/api/admin', adminRoutes)
+  app.use('/api', coreRoutes)
+
+  const dist = path.join(config.root, 'web', 'dist')
+  if (fs.existsSync(dist)) {
+    if (adminMode) app.get('/', (req, res) => res.redirect('/admin'))
+    app.use(express.static(dist))
+    app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')))
+  }
+
+  app.use((err, req, res, next) => {
+    console.error('[error]', err)
+    res.status(500).json({ error: '服务器内部错误' })
+  })
+  return app
+}

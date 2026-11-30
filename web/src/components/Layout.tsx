@@ -4,6 +4,7 @@ import { useAuth } from '../store'
 import { api, EXAM_LABEL } from '../api'
 import { Icon } from './ui'
 import CoachDrawer from './CoachDrawer'
+import UpgradeModal from './UpgradeModal'
 
 const NAV = [
   { to: '/home', label: '首页', icon: 'home' },
@@ -121,6 +122,7 @@ export default function Layout() {
       </button>
 
       <CoachDrawer open={coachOpen} onClose={() => setCoachOpen(false)} />
+      <UpgradeModal />
     </div>
   )
 }

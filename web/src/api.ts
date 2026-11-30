@@ -82,7 +82,16 @@ async function request<T = any>(path: string, opts: { method?: string; body?: an
   }
   let data: any = null
   try { data = await res.json() } catch {}
-  if (!res.ok) throw new Error(data?.error || `请求失败(${res.status})`)
+  if (!res.ok) {
+    const err: any = new Error(data?.error || `请求失败(${res.status})`)
+    err.code = data?.code
+    err.status = res.status
+    err.costPoints = data?.costPoints
+    if (data?.code === 'INSUFFICIENT_POINTS' || data?.code === 'QUOTA') {
+      window.dispatchEvent(new CustomEvent('bft:quota', { detail: { message: data?.error, costPoints: data?.costPoints } }))
+    }
+    throw err
+  }
   return data as T
 }
 
