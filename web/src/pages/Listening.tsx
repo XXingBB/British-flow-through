@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, EXAM_LABEL } from '../api'
+import { useAuth } from '../store'
+import { Icon, Spinner, toast } from '../components/ui'
+
+const EXAMS = ['cet4', 'cet6', 'kaoyan']
+const ACCENTS = [
+  { key: 'uk', name: '英式', lang: 'en-GB', flag: '🇬🇧' },
+  { key: 'us', name: '美式', lang: 'en-US', flag: '🇺🇸' },
+  { key: 'std', name: '标准', lang: 'en', flag: '🌐' },
+]
+const RATES = [0.75, 0.9, 1.0, 1.2]
+
+export default function Listening() {
+  const { user } = useAuth()
+  const [exam, setExam] = useState(user?.examGoal && EXAMS.includes(user.examGoal) ? user.examGoal : 'cet4')
+  const [accent, setAccent] = useState('uk')
+  const [rate, setRate] = useState(0.9)
+  const [hideSub, setHideSub] = useState(false)
+  const [items, setItems] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [sel, setSel] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [recog, setRecog] = useState(false)
+  const [transcript, setTranscript] = useState('')
+  const [result, setResult] = useState<any>(null)
+  const recRef = useRef<any>(null)
+
+  useEffect(() => {
+    setLoading(true)
+    api.get(`/listening/list?exam=${exam}`).then((d) => { setItems(d.items); setSel(0); setResult(null); setTranscript('') }).catch(() => {}).finally(() => setLoading(false))
+  }, [exam])
+
+  const cur = items[sel]
+  const lang = ACCENTS.find((a) => a.key === accent)!.lang
+
+  function speak(text: string) {
+    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持语音播放', 'err')
+    window.speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = lang
+    u.rate = rate
+    const voices = window.speechSynthesis.getVoices()
+    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith(lang.slice(0, 2)))
+    if (v) u.voice = v
+    u.onstart = () => setPlaying(true)
+    u.onend = () => setPlaying(false)
+    u.onerror = () => setPlaying(false)
+    window.speechSynthesis.speak(u)
+  }
+
+  function startRecog() {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) return toast('当前浏览器不支持语音识别（建议用 Chrome/Edge）', 'err')
+    if (!cur) return
+    const r = new SR()
+    r.lang = lang
+    r.interimResults = true
+    r.continuous = false
+    let finalText = ''
+    r.onresult = (e: any) => {
+      let txt = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) txt += e.results[i][0].transcript
+      finalText = txt
+      setTranscript(txt)
+    }
+    r.onerror = () => { setRecog(false); toast('识别失败，请重试', 'err') }
+    r.onend = () => {
+      setRecog(false)
+      if (finalText) scoreIt(finalText)
+    }
+    recRef.current = r
+    setTranscript(''); setResult(null); setRecog(true)
+    r.start()
+  }
+
+  function scoreIt(trans: string) {
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean)
+    const target = norm(cur.en)
+    const said = norm(trans)
+    const saidSet = new Set(said)
+    const matched = target.filter((w) => saidSet.has(w)).length
+    const recall = target.length ? matched / target.length : 0
+    const score = Math.round(recall * 100)
+    const missing = target.filter((w) => !saidSet.has(w))
+    setResult({ score, matched, total: target.length, missing: missing.slice(0, 8) })
+  }
+
+  return (
+    <div className="animate-fade-up space-y-4">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-900">听力精听 · 跟读</h1>
+        <p className="muted mt-0.5">三套口音 · 变速播放 · 字幕遮挡 · 逐句跟读评分</p>
+      </div>
+
+      {/* 控制条 */}
+      <div className="card p-4 flex flex-wrap items-center gap-3">
+        <div className="flex gap-1.5">
+          {EXAMS.map((e) => (
+            <button key={e} onClick={() => setExam(e)} className={`chip !px-3 !py-1.5 border ${exam === e ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}`}>{EXAM_LABEL[e]}</button>
+          ))}
+        </div>
+        <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+        <div className="flex gap-1.5">
+          {ACCENTS.map((a) => (
+            <button key={a.key} onClick={() => setAccent(a.key)} className={`chip !px-2.5 !py-1.5 border ${accent === a.key ? 'bg-brand-50 text-brand-700 border-brand-300' : 'bg-white text-slate-500 border-slate-200'}`}>{a.flag} {a.name}</button>
+          ))}
+        </div>
+        <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+        <div className="flex gap-1">
+          {RATES.map((r) => (
+            <button key={r} onClick={() => setRate(r)} className={`chip !px-2 !py-1.5 border ${rate === r ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-500 border-slate-200'}`}>{r}x</button>
+          ))}
+        </div>
+        <button onClick={() => setHideSub(!hideSub)} className={`chip !px-3 !py-1.5 border ml-auto ${hideSub ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-white text-slate-500 border-slate-200'}`}>
+          {hideSub ? '字幕已遮挡' : '字幕显示'}
+        </button>
+      </div>
+
+      {loading ? <div className="py-20 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div> : (
+        <div className="grid lg:grid-cols-3 gap-4">
+          {/* 句子列表 */}
+          <div className="lg:col-span-2 space-y-2">
+            {items.map((it, i) => (
+              <div key={it.id} onClick={() => { setSel(i); setResult(null); setTranscript('') }}
+                className={`card p-3.5 cursor-pointer transition border-2 min-w-0 ${i === sel ? 'border-brand-500 bg-brand-50/40' : 'border-transparent hover:shadow-md'}`}>
+                <div className="flex items-start gap-3">
+                  <button onClick={(e) => { e.stopPropagation(); speak(it.en) }} className="w-9 h-9 shrink-0 rounded-xl bg-brand-600 text-white grid place-items-center hover:bg-brand-700">▶</button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1"><span className="chip bg-slate-100 text-slate-500">{it.title}</span></div>
+                    <div className="text-[15px] text-slate-800 leading-relaxed break-words">{hideSub && i !== sel ? '••••••••••••' : it.en}</div>
+                    {!hideSub && <div className="text-xs text-slate-400 mt-1">{it.zh}</div>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 跟读练习 */}
+          <div className="lg:col-span-1">
+            <div className="card p-5 lg:sticky lg:top-6">
+              <div className="flex items-center gap-2 text-brand-600 font-bold mb-3"><Icon name="ear" className="w-5 h-5" />精听跟读</div>
+              {cur ? (
+                <>
+                  <div className="text-[15px] text-slate-800 leading-relaxed bg-slate-50 rounded-xl p-3">{cur.en}</div>
+                  <div className="flex gap-2 mt-3">
+                    <button onClick={() => speak(cur.en)} className="btn-primary flex-1 !py-2.5">{playing ? '播放中…' : '播放'}</button>
+                    <button onClick={startRecog} disabled={recog} className={`btn flex-1 !py-2.5 ${recog ? 'bg-rose-500 text-white' : 'btn-soft'}`}>{recog ? '🎙 识别中…' : '🎤 跟读'}</button>
+                  </div>
+                  {(transcript || result) && (
+                    <div className="mt-3 animate-fade-up">
+                      <div className="text-xs text-slate-400 mb-1">识别结果</div>
+                      <div className="text-sm text-slate-700 bg-white border border-slate-100 rounded-lg p-2.5 min-h-[40px]">{transcript || '（未识别到语音）'}</div>
+                      {result && (
+                        <div className="mt-3">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-14 h-14 rounded-2xl grid place-items-center font-extrabold ${result.score >= 80 ? 'bg-emerald-50 text-emerald-600' : result.score >= 60 ? 'bg-brand-50 text-brand-600' : 'bg-amber-50 text-amber-600'}`}>{result.score}</div>
+                            <div className="text-sm text-slate-500">目标词命中 <b className="text-slate-800">{result.matched}/{result.total}</b><br /><span className="text-xs text-slate-400">按词匹配的跟读相似度（仅供参考）</span></div>
+                          </div>
+                          {result.missing?.length > 0 && <div className="mt-2 text-xs text-rose-500">没听清/漏读：{result.missing.join('、')}</div>}
+                          <button onClick={() => speak(cur.en)} className="btn-ghost w-full mt-3 !py-2">再听一遍原句</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-slate-400 mt-3 leading-relaxed">提示：跟读评分基于浏览器语音识别转写，用于练习反馈；发音级精细评分将接入专业评测 API。</p>
+                </>
+              ) : <div className="muted">请选择左侧句子</div>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

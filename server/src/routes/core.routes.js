@@ -2,7 +2,7 @@ import express from 'express'
 import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
-import { gradeWriting, gradeSentence, coachChat, hasKey } from '../ai.js'
+import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, hasKey } from '../ai.js'
 
 const router = express.Router()
 router.use(requireAuth)
@@ -289,6 +289,65 @@ router.get('/coach/history', (req, res) => {
 // 健康/AI 状态
 router.get('/system/status', (req, res) => {
   res.json({ aiEnabled: hasKey(), words: db.prepare('SELECT COUNT(*) c FROM words').get().c })
+})
+
+// ---------- 听力精听 ----------
+router.get('/listening/list', (req, res) => {
+  const exam = req.query.exam
+  const limit = Math.min(Number(req.query.limit) || 50, 100)
+  const rows = exam
+    ? db.prepare('SELECT * FROM listening_items WHERE exam=? ORDER BY ord LIMIT ?').all(exam, limit)
+    : db.prepare('SELECT * FROM listening_items ORDER BY ord LIMIT ?').all(limit)
+  res.json({ items: rows })
+})
+
+// ---------- 口语陪练 ----------
+function cleanMsgs(messages) {
+  return (Array.isArray(messages) ? messages : [])
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
+}
+
+router.post('/practice/speaking/reply', wrap(async (req, res) => {
+  const scenario = req.body?.scenario || 'ielts'
+  const msgs = cleanMsgs(req.body?.messages)
+  if (!msgs.length) return res.status(400).json({ error: '消息不能为空' })
+  const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
+  const { reply, source } = await speakingReply({ scenario, messages: msgs, profile })
+  bumpDaily(req.user.id, 'ai_calls', 1)
+  res.json({ reply, source })
+}))
+
+router.post('/practice/speaking/feedback', wrap(async (req, res) => {
+  const scenario = req.body?.scenario || 'ielts'
+  const msgs = cleanMsgs(req.body?.messages)
+  const feedback = await speakingFeedback({ scenario, messages: msgs })
+  const labels = feedback
+  db.prepare('INSERT INTO speaking_sessions (user_id, scenario, messages_json, feedback_json, source) VALUES (?,?,?,?,?)')
+    .run(req.user.id, scenario, JSON.stringify(msgs), JSON.stringify(labels), feedback.source || 'rule')
+  bumpDaily(req.user.id, 'sentences', 1, 2)
+  res.json({ feedback })
+}))
+
+router.get('/practice/speaking/history', (req, res) => {
+  const rows = db.prepare('SELECT id, scenario, feedback_json, source, created_at FROM speaking_sessions WHERE user_id=? ORDER BY id DESC LIMIT 10').all(req.user.id)
+  res.json({ items: rows.map((r) => ({ id: r.id, scenario: r.scenario, createdAt: r.created_at, source: r.source, feedback: safeJson(r.feedback_json) })) })
+})
+
+// ---------- 学习规划 ----------
+router.post('/plan/generate', wrap(async (req, res) => {
+  const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, examDate: req.user.exam_date, accent: req.user.accent }
+  const ov = db.prepare(`SELECT COALESCE(SUM(minutes),0) minutes, COALESCE(AVG(score),0) avgWriting FROM daily_stats d LEFT JOIN writing_submissions w ON 1=0 WHERE d.user_id=?`).get(req.user.id)
+  const avgW = db.prepare('SELECT AVG(score) a FROM writing_submissions WHERE user_id=?').get(req.user.id).a || 0
+  const learned = db.prepare("SELECT COUNT(*) c FROM user_word_progress WHERE user_id=? AND status!='new'").get(req.user.id).c
+  const plan = await generatePlan({ profile, stats: { minutes: ov.minutes, avgWriting: Math.round(avgW), learned } })
+  db.prepare('INSERT INTO user_plans (user_id, content_json, source) VALUES (?,?,?)').run(req.user.id, JSON.stringify(plan), plan.source || 'rule')
+  res.json({ plan })
+}))
+
+router.get('/plan/current', (req, res) => {
+  const row = db.prepare('SELECT * FROM user_plans WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
+  res.json({ plan: row ? safeJson(row.content_json) : null, createdAt: row?.created_at || null })
 })
 
 export default router

@@ -143,6 +143,34 @@ export function initDb() {
     content TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS listening_items (
+    id TEXT PRIMARY KEY,
+    exam TEXT,
+    title TEXT,
+    en TEXT NOT NULL,
+    zh TEXT,
+    ord INTEGER DEFAULT 0,
+    tags TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS user_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    content_json TEXT NOT NULL,
+    source TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS speaking_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    scenario TEXT,
+    messages_json TEXT,
+    feedback_json TEXT,
+    source TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列

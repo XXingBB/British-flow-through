@@ -123,6 +123,36 @@ const PROMPTS = [
     hint: '先承认影响，再提出应对，最后给出观点；注意段落衔接。' },
 ]
 
+const LISTENING = [
+  ['c4-l1', 'cet4', '校园生活', 'I usually go to the library after class.', '我通常下课后去图书馆。'],
+  ['c4-l2', 'cet4', '校园通知', 'The meeting has been put off until next Monday.', '会议已推迟到下周一。'],
+  ['c4-l3', 'cet4', '日常口语', 'She is looking forward to the summer vacation.', '她正期待暑假的到来。'],
+  ['c4-l4', 'cet4', '问路', 'Could you tell me how to get to the train station?', '你能告诉我怎么去火车站吗？'],
+  ['c4-l5', 'cet4', '学习建议', 'Reading widely helps improve your writing skills.', '广泛阅读有助于提高你的写作能力。'],
+  ['c4-l6', 'cet4', '校园生活', 'Many students take part-time jobs to gain experience.', '许多学生做兼职来积累经验。'],
+  ['c6-l1', 'cet6', '社会议题', 'The government has taken measures to reduce air pollution.', '政府已采取措施减少空气污染。'],
+  ['c6-l2', 'cet6', '科技', 'Technological advances have transformed the way we communicate.', '技术进步改变了我们的沟通方式。'],
+  ['c6-l3', 'cet6', '励志', 'Despite the difficulties, they managed to complete the project on time.', '尽管困难重重，他们仍按时完成了项目。'],
+  ['c6-l4', 'cet6', '教育', 'It is widely believed that education is the key to success.', '人们普遍认为教育是成功的关键。'],
+  ['c6-l5', 'cet6', '商业', 'The company is committed to sustainable development.', '该公司致力于可持续发展。'],
+  ['c6-l6', 'cet6', '科研', 'Researchers are investigating the impact of social media on teenagers.', '研究人员正在调查社交媒体对青少年的影响。'],
+  ['ky-l1', 'kaoyan', '科技', 'The rapid development of artificial intelligence is reshaping the job market.', '人工智能的快速发展正在重塑就业市场。'],
+  ['ky-l2', 'kaoyan', '科研', 'Scientists have long debated the ethical implications of genetic engineering.', '科学家们长期争论基因工程的伦理影响。'],
+  ['ky-l3', 'kaoyan', '经济', 'Globalization has brought both opportunities and challenges to developing countries.', '全球化给发展中国家带来了机遇与挑战。'],
+  ['ky-l4', 'kaoyan', '健康', 'The study suggests that regular exercise can significantly improve mental health.', '研究表明规律运动能显著改善心理健康。'],
+  ['ky-l5', 'kaoyan', '环保', 'Consumers are increasingly aware of the environmental cost of their choices.', '消费者越来越意识到自身选择的环保代价。'],
+  ['ky-l6', 'kaoyan', '社会', 'It is essential to strike a balance between economic growth and environmental protection.', '在经济增长与环境保护之间取得平衡至关重要。'],
+]
+
+export function seedListening() {
+  initDb()
+  const n = db.prepare('SELECT COUNT(*) c FROM listening_items').get().c
+  if (n > 0) return { skipped: true, count: n }
+  const stmt = db.prepare('INSERT OR REPLACE INTO listening_items (id, exam, title, en, zh, ord) VALUES (?,?,?,?,?,?)')
+  LISTENING.forEach((r, i) => stmt.run(r[0], r[1], r[2], r[3], r[4], i))
+  return { count: LISTENING.length }
+}
+
 export function seedWords({ force = false } = {}) {
   initDb()
   if (!force && wordsCount() > 0) return { skipped: true, count: wordsCount() }
@@ -158,5 +188,6 @@ export function ensureSeed() {
   initDb()
   const w = seedWords()
   const p = seedPrompts()
-  return { words: w, prompts: p }
+  const l = seedListening()
+  return { words: w, prompts: p, listening: l }
 }

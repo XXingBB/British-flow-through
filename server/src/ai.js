@@ -195,8 +195,7 @@ export async function coachChat({ messages, profile }) {
   return { reply: fallbackCoach(last), source: 'rule' }
 }
 
-function fallbackCoach(q) {
-  const tips = []
+function fallbackCoach(q) {  const tips = []
   if (/单词|记不住|背/.test(q)) tips.push('背单词别孤立记：先记 1 个真题例句，再用它造句（我们的"词连句"就是为此设计），记忆更牢。')
   if (/写作|作文|翻译/.test(q)) tips.push('写作先"产出"再"对照"：先自己写，再看参考译文，逐句找差距，把好用的搭配记进个人语料库。')
   if (/口语|发音/.test(q)) tips.push('口语先求流利再求准确：每天跟读 3 分钟，模仿语调与连读，录音回听。')
@@ -204,4 +203,112 @@ function fallbackCoach(q) {
   if (!tips.length) tips.push('可以从今天的任务卡开始：先做一组词汇复习，再做一次"词连句"，最后完成一篇写作批改。')
   tips.push('（提示：管理员配置 DeepSeek API Key 后，我会给出更个性化的回答。）')
   return tips.join('\n')
+}
+
+// ---------------- 口语陪练 ----------------
+const PERSONA = {
+  ielts: '你是雅思口语考官。用英文提问，按 Part 2/3 的方式引导话题（先给一个话题卡，再追问看法），学生用英文回答后给一句简短追问，保持考官专业口吻，每次只问 1-2 个问题，不要长篇讲解。',
+  toefl: '你是托福口语考官，围绕校园与学术话题用英文提问，学生回答后给出简短的追问或提示，控制提问长度。',
+  interview: '你是英文技术面试官（IT 方向），用英文就项目经验、技术细节、职业规划提问并追问，语气专业友好。',
+  daily: '你是友好的英语口语陪练伙伴，用自然的英文与学生对话，鼓励多说，必要时用中文给一点提示。',
+}
+
+export async function speakingReply({ scenario = 'ielts', messages = [], profile }) {
+  const persona = PERSONA[scenario] || PERSONA.ielts
+  if (hasKey()) {
+    try {
+      const sys = `${persona}\n学生画像：${profile ? JSON.stringify(profile) : '暂无'}。请只输出你要说的话。`
+      const raw = await chatCompletion([{ role: 'system', content: sys }, ...messages], { temperature: 0.7, maxTokens: 700 })
+      if (raw) return { reply: raw.trim(), source: 'ai' }
+    } catch (e) { console.warn('[ai] speaking fallback:', e.message) }
+  }
+  return { reply: fallbackExaminer(scenario, messages), source: 'rule' }
+}
+
+function fallbackExaminer(scenario, messages) {
+  const turns = messages.filter((m) => m.role === 'user').length
+  const bank = {
+    ielts: [
+      'Let\'s talk about your hometown. Where are you from, and what do you like most about it?',
+      'Do you think living in a big city is better than living in the countryside? Why?',
+      'Describe a skill you would like to learn. You have one minute to prepare.',
+      'How has technology changed the way people communicate?',
+    ],
+    toefl: [
+      'Some students prefer to study alone; others prefer group study. Which do you prefer and why?',
+      'Do you agree that universities should require students to take physical education classes?',
+    ],
+    interview: [
+      'Could you briefly introduce yourself and your most recent project?',
+      'What was the biggest technical challenge in that project, and how did you solve it?',
+      'Where do you see yourself in three years?',
+    ],
+    daily: ['Hi! What did you do today?', 'What kind of music do you like, and why?', 'Do you have any plans for the weekend?'],
+  }
+  const arr = bank[scenario] || bank.ielts
+  return arr[turns % arr.length] + '\n\n（提示：配置 DeepSeek Key 后，我会根据你的回答即时追问。）'
+}
+
+export async function speakingFeedback({ scenario = 'ielts', messages = [] }) {
+  const userText = messages.filter((m) => m.role === 'user').map((m) => m.content).join(' ')
+  if (hasKey()) {
+    try {
+      const sys = `你是口语评分教练。请基于学生的口语回答（文本转写）输出 JSON：
+{"overall":"80字总评","band":"预估分档(如 雅思6.0/托福20)","pronunciation":0-100,"fluency":0-100,"coherence":0-100,"vocabulary":0-100,"grammar":0-100,"highlights":["亮点"],"suggestions":["可执行建议"]}
+注意：发音维度基于文字转写估计，措辞要说明仅供参考。`
+      const raw = await chatCompletion([
+        { role: 'system', content: sys },
+        { role: 'user', content: `场景：${scenario}\n学生回答：${userText || '（无回答）'}` },
+      ], { json: true, temperature: 0.4, maxTokens: 900 })
+      const parsed = parseJson(raw)
+      if (parsed) return { ...parsed, source: 'ai' }
+    } catch (e) { console.warn('[ai] speakingFeedback fallback:', e.message) }
+  }
+  const words = userText.split(/\s+/).filter(Boolean).length
+  const base = Math.min(90, 55 + Math.min(25, words / 8))
+  return {
+    overall: `本段回答约 ${words} 词。建议回答更完整（每问 40-80 词），并多用连接词组织逻辑。`,
+    band: '参考 雅思 5.5-6.0',
+    pronunciation: 70, fluency: Math.round(base), coherence: Math.round(base - 5),
+    vocabulary: Math.round(base - 3), grammar: Math.round(base - 2),
+    highlights: words > 20 ? ['已能用英文回应，具备基本交流能力'] : ['敢于开口，值得鼓励'],
+    suggestions: ['用 First / Besides / However 等连接词组织要点', '每个问题尽量展开 2-3 句，补充例子', '注意动词时态与主谓一致'],
+    source: 'rule',
+  }
+}
+
+// ---------------- 学习规划 ----------------
+export async function generatePlan({ profile, stats }) {
+  if (hasKey()) {
+    try {
+      const sys = `你是英语学习规划师。基于学生画像与数据，输出一周学习计划 JSON：
+{"weekGoal":"本周目标(一句话)","focus":["重点1","重点2"],"days":[{"day":"周一","focus":"主题","tasks":[{"title":"任务","type":"vocab|sentence|writing|listening|speaking","minutes":20}]}],"tips":["建议"]}
+要求：周一至周日 7 天，每天 2-3 个任务，总时长 30-60 分钟，任务要具体可执行，兼顾词汇/写作/听力/口语。`
+      const user = `画像：${JSON.stringify(profile)}\n近期数据：${JSON.stringify(stats || {})}`
+      const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: user }], { json: true, temperature: 0.5, maxTokens: 1400 })
+      const parsed = parseJson(raw)
+      if (parsed && Array.isArray(parsed.days)) return { ...parsed, source: 'ai' }
+    } catch (e) { console.warn('[ai] plan fallback:', e.message) }
+  }
+  return { ...rulePlan(profile, stats), source: 'rule' }
+}
+
+function rulePlan(profile, stats) {
+  const exam = profile?.examGoal || 'cet4'
+  const weakWriting = (stats?.avgWriting || 0) < 75
+  const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+  const plan = days.map((d, i) => {
+    const tasks = [{ title: '词汇复习 20 个（SM-2）', type: 'vocab', minutes: 15 }]
+    if (i % 2 === 0) tasks.push({ title: '词连句训练：选 3 个新词造句', type: 'sentence', minutes: 15 })
+    else tasks.push({ title: '中译英写作 1 篇 + AI 批改', type: 'writing', minutes: 20 })
+    if (i === 2 || i === 5) tasks.push({ title: '精听跟读 1 组（多口音）', type: 'listening', minutes: 15 })
+    if (i === 4) tasks.push({ title: '口语陪练 1 轮（模拟考官）', type: 'speaking', minutes: 15 })
+    return { day: d, focus: i % 2 === 0 ? '词汇 + 输出' : '写作 + 巩固', tasks }
+  })
+  return {
+    weekGoal: `围绕${exam}目标，稳定每日 30-45 分钟，重点补强输出（词连句 + 写作）。`,
+    focus: weakWriting ? ['写作表达', '词汇产出'] : ['词汇巩固', '听力精听'],
+    days,
+    tips: ['每天先复习到期词汇，再做输出训练', '写作坚持"先写后对照"', '听力用 0.9x-1.0x 精听跟读'],
+  }
 }

@@ -15,10 +15,12 @@ export default function Dashboard() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [ov, setOv] = useState<Overview | null>(null)
+  const [plan, setPlan] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     api.get<Overview>('/stats/overview').then(setOv).catch(() => {}).finally(() => setLoading(false))
+    api.get('/plan/current').then((d) => setPlan(d.plan)).catch(() => {})
   }, [])
 
   const today = ov?.last14?.[ov.last14.length - 1]
@@ -32,7 +34,10 @@ export default function Dashboard() {
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },
-    { icon: 'bot', title: 'AI 教练', desc: '随时答疑 · 规划', action: 'coach', tone: 'bg-orange-50 text-orange-500' },
+    { icon: 'ear', title: '听力精听', desc: '多口音 · 跟读', to: '/listening', tone: 'bg-amber-50 text-amber-600' },
+    { icon: 'bot', title: '口语陪练', desc: 'AI 考官对话', to: '/speaking', tone: 'bg-rose-50 text-rose-500' },
+    { icon: 'target', title: '学习规划', desc: plan ? '本周计划已生成' : '生成一周计划', to: '/plan', tone: 'bg-sky-50 text-sky-600' },
+    { icon: 'sparkles', title: 'AI 教练', desc: '随时答疑 · 规划', action: 'coach', tone: 'bg-indigo-50 text-indigo-600' },
   ]
 
   return (
@@ -138,6 +143,23 @@ export default function Dashboard() {
               <TaskRow done={(today?.writings || 0) > 0} icon="pen" title="写作批改" sub={`已完成 ${today?.writings || 0} 篇`} to="/writing" />
               <TaskRow done={(ov?.sentences || 0) > 0} icon="layers" title="词连句训练" sub={`共 ${ov?.sentences || 0} 次`} to="/word-sentence" />
             </div>
+          </div>
+
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-2">
+              <div className="section-title">本周计划</div>
+              <Link to="/plan" className="text-xs text-brand-600 font-semibold">详情</Link>
+            </div>
+            {plan ? (
+              <>
+                <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">{plan.weekGoal}</p>
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                  {(plan.focus || []).slice(0, 3).map((f: string) => <span key={f} className="chip bg-brand-50 text-brand-600">{f}</span>)}
+                </div>
+              </>
+            ) : (
+              <div className="text-sm text-slate-400">还没有学习计划，<Link to="/plan" className="text-brand-600 font-semibold">去生成第一份 AI 学习计划 →</Link></div>
+            )}
           </div>
         </div>
       </div>

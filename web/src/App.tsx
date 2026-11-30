@@ -10,6 +10,9 @@ import WordSentence from './pages/WordSentence'
 import Writing from './pages/Writing'
 import Stats from './pages/Stats'
 import Settings from './pages/Settings'
+import Listening from './pages/Listening'
+import Speaking from './pages/Speaking'
+import Plan from './pages/Plan'
 
 function Splash() {
   return (
@@ -45,6 +48,9 @@ export default function App() {
         <Route path="/vocab" element={<Vocab />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
+        <Route path="/listening" element={<Listening />} />
+        <Route path="/speaking" element={<Speaking />} />
+        <Route path="/plan" element={<Plan />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
       </Route>

@@ -1,0 +1,167 @@
+import { useRef, useState } from 'react'
+import { api } from '../api'
+import { Icon, Spinner, toast } from '../components/ui'
+
+const SCENARIOS = [
+  { key: 'ielts', name: '雅思口语', emoji: '🎓', desc: 'Part 2/3 考官问答',
+    opener: "Good morning. Let's begin. First, could you tell me your full name and where you're from?" },
+  { key: 'toefl', name: '托福口语', emoji: '📝', desc: '校园/学术话题',
+    opener: 'Let\'s start the TOEFL speaking practice. Do you prefer studying alone or in a group? Please answer in about 45 seconds.' },
+  { key: 'interview', name: '英文面试', emoji: '💼', desc: 'IT 技术面试',
+    opener: 'Hi, thanks for coming. Let\'s start — could you briefly introduce yourself and walk me through your most recent project?' },
+  { key: 'daily', name: '日常口语', emoji: '💬', desc: '轻松自由对话',
+    opener: "Hey! Nice to meet you. Let's chat in English. What did you do this afternoon?" },
+]
+
+interface Msg { role: 'assistant' | 'user'; content: string }
+
+export default function Speaking() {
+  const [scenario, setScenario] = useState('ielts')
+  const [msgs, setMsgs] = useState<Msg[]>([])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [feedback, setFeedback] = useState<any>(null)
+  const [recog, setRecog] = useState(false)
+  const recRef = useRef<any>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  function start(sc = scenario) {
+    const cfg = SCENARIOS.find((s) => s.key === sc)!
+    setScenario(sc); setStarted(true); setFeedback(null)
+    setMsgs([{ role: 'assistant', content: cfg.opener }])
+  }
+
+  async function send(text?: string) {
+    const content = (text ?? input).trim()
+    if (!content || busy) return
+    const next: Msg[] = [...msgs, { role: 'user', content }]
+    setMsgs(next); setInput(''); setBusy(true)
+    setTimeout(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }), 50)
+    try {
+      const d = await api.post('/practice/speaking/reply', { scenario, messages: next })
+      setMsgs([...next, { role: 'assistant', content: d.reply }])
+      setTimeout(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }), 50)
+    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+  }
+
+  async function getFeedback() {
+    if (!msgs.length) return
+    setBusy(true)
+    try {
+      const d = await api.post('/practice/speaking/feedback', { scenario, messages: msgs })
+      setFeedback(d.feedback)
+    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+  }
+
+  function dictate() {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) return toast('当前浏览器不支持语音输入（建议用 Chrome/Edge）', 'err')
+    const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false
+    let finalText = ''
+    r.onresult = (e: any) => { let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; finalText = t; setInput(t) }
+    r.onerror = () => { setRecog(false) }
+    r.onend = () => { setRecog(false); if (finalText) setInput(finalText) }
+    recRef.current = r; setRecog(true); r.start()
+  }
+
+  const cur = SCENARIOS.find((s) => s.key === scenario)!
+
+  return (
+    <div className="animate-fade-up space-y-4">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-900">口语陪练 · AI 考官</h1>
+        <p className="muted mt-0.5">模拟雅思/托福/面试场景多轮对话，结束可获取口语反馈</p>
+      </div>
+
+      {/* 场景选择 */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {SCENARIOS.map((s) => (
+          <button key={s.key} onClick={() => start(s.key)}
+            className={`card p-3.5 text-left border-2 transition min-w-0 ${scenario === s.key && started ? 'border-brand-500 bg-brand-50/40' : 'border-transparent hover:shadow-md'}`}>
+            <div className="text-2xl mb-1">{s.emoji}</div>
+            <div className="font-bold text-slate-900 text-sm">{s.name}</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">{s.desc}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        {/* 对话区 */}
+        <div className="lg:col-span-2 card flex flex-col" style={{ height: 'min(64vh, 620px)' }}>
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100">
+            <div className="w-8 h-8 rounded-lg bg-brand-600 text-white grid place-items-center"><Icon name="bot" className="w-4 h-4" /></div>
+            <div className="flex-1">
+              <div className="font-bold text-slate-900 text-sm">{cur.emoji} {cur.name} · AI 考官</div>
+              <div className="text-[11px] text-emerald-500">● 在线 · 全程英文</div>
+            </div>
+            {started && <button onClick={getFeedback} disabled={busy} className="btn-soft !py-1.5 !px-3 text-xs">结束并反馈</button>}
+          </div>
+          <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/60">
+            {!started ? (
+              <div className="h-full grid place-items-center text-center">
+                <div>
+                  <div className="text-4xl mb-2">🎤</div>
+                  <div className="font-semibold text-slate-700">选择一个场景，开始口语对练</div>
+                  <button onClick={() => start()} className="btn-primary mt-3">开始对练</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {msgs.map((m, i) => (
+                  <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'bg-brand-600 text-white rounded-br-md' : 'bg-white text-slate-700 border border-slate-100 rounded-bl-md shadow-sm'}`}>{m.content}</div>
+                  </div>
+                ))}
+                {busy && <div className="flex justify-start"><div className="bg-white border border-slate-100 rounded-2xl px-4 py-2.5 text-slate-400 flex items-center gap-2"><Spinner className="w-4 h-4" />考官思考中…</div></div>}
+              </>
+            )}
+          </div>
+          {started && (
+            <div className="p-3 border-t border-slate-100">
+              <div className="flex items-end gap-2">
+                <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+                  placeholder="用英文回答…（可点🎤语音输入）" className="input resize-none max-h-24 py-2.5" />
+                <button onClick={dictate} className={`btn !px-3 !py-3 ${recog ? 'bg-rose-500 text-white' : 'btn-ghost'}`}>🎤</button>
+                <button onClick={() => send()} disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 反馈区 */}
+        <div className="lg:col-span-1">
+          <div className="card p-5 lg:sticky lg:top-6">
+            <div className="section-title mb-3">口语反馈</div>
+            {!feedback ? (
+              <div className="text-sm text-slate-400 leading-relaxed">
+                对练若干轮后点击「结束并反馈」，AI 会从<b>流利度、连贯度、词汇、语法</b>等维度给出评分与改进建议。
+                <div className="mt-3 text-xs bg-brand-50 text-brand-600 rounded-lg p-2.5">建议每个问题展开 2–3 句，多用连接词组织逻辑。</div>
+              </div>
+            ) : (
+              <div className="space-y-3 animate-fade-up">
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center font-extrabold text-lg">{feedback.band?.match(/\d+(\.\d+)?/)?.[0] || '—'}</div>
+                  <div className="text-sm"><div className="font-bold text-slate-800">{feedback.band || '参考分档'}</div><div className="text-xs text-slate-400">{feedback.source === 'ai' ? 'AI 评估' : '规则评估'}</div></div>
+                </div>
+                <p className="text-sm text-slate-600 leading-relaxed">{feedback.overall}</p>
+                <div className="space-y-1.5">
+                  {[['流利度', feedback.fluency], ['连贯度', feedback.coherence], ['词汇', feedback.vocabulary], ['语法', feedback.grammar], ['发音', feedback.pronunciation]].map(([k, v]: any) => (
+                    <div key={k}><div className="flex justify-between text-xs mb-0.5"><span className="text-slate-500">{k}</span><span className="font-bold text-slate-700">{v ?? '-'}</span></div>
+                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-brand-500" style={{ width: `${v || 0}%` }} /></div></div>
+                  ))}
+                </div>
+                {feedback.highlights?.length > 0 && <div className="text-xs text-emerald-600 bg-emerald-50 rounded-lg p-2.5">✓ {feedback.highlights.join('；')}</div>}
+                {feedback.suggestions?.length > 0 && (
+                  <div className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 space-y-1">{feedback.suggestions.map((s: string, i: number) => <div key={i}>· {s}</div>)}</div>
+                )}
+                <button onClick={() => start(scenario)} className="btn-ghost w-full !py-2">再来一轮</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

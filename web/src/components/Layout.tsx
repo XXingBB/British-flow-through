@@ -10,6 +10,9 @@ const NAV = [
   { to: '/vocab', label: '词汇', icon: 'book' },
   { to: '/word-sentence', label: '词连句', icon: 'layers' },
   { to: '/writing', label: '写作', icon: 'pen' },
+  { to: '/listening', label: '听力', icon: 'ear' },
+  { to: '/speaking', label: '口语', icon: 'bot' },
+  { to: '/plan', label: '学习规划', icon: 'target' },
   { to: '/stats', label: '数据', icon: 'chart' },
   { to: '/settings', label: '设置', icon: 'settings' },
 ]
@@ -52,7 +55,7 @@ export default function Layout() {
       {/* 桌面侧边栏 */}
       <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col bg-white border-r border-slate-100 z-30">
         <div className="px-5 h-16 flex items-center"><Logo /></div>
-        <nav className="px-3 mt-2 space-y-1 flex-1">
+        <nav className="px-3 mt-2 space-y-1 flex-1 overflow-y-auto">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}>
