@@ -75,12 +75,35 @@ JSON 结构：
         { role: 'user', content: user },
       ], { json: true, temperature: 0.3, maxTokens: 1800 })
       const parsed = parseJson(raw)
-      if (parsed) return { ...parsed, source: 'ai' }
+      if (parsed) return finalizeWriting({ ...parsed, source: 'ai' }, exam)
     } catch (e) {
       console.warn('[ai] gradeWriting fallback:', e.message)
     }
   }
-  return { ...ruleGradeWriting({ chinese, reference, userText }), source: 'rule' }
+  return finalizeWriting({ ...ruleGradeWriting({ chinese, reference, userText }), source: 'rule' }, exam)
+}
+
+function kaoyanBand(score, full = 20) {
+  if (full === 10) {
+    if (score >= 85) return { level: '第一档', range: '第一档（9–10分）' }
+    if (score >= 70) return { level: '第二档', range: '第二档（7–8分）' }
+    if (score >= 55) return { level: '第三档', range: '第三档（5–6分）' }
+    return { level: '第四档', range: '第四档（0–4分）' }
+  }
+  if (score >= 80) return { level: '第一档', range: '第一档（16–20分）' }
+  if (score >= 65) return { level: '第二档', range: '第二档（11–15分）' }
+  if (score >= 50) return { level: '第三档', range: '第三档（6–10分）' }
+  return { level: '第四档', range: '第四档（0–5分）' }
+}
+
+function finalizeWriting(res, exam) {
+  if (exam === 'kaoyan') {
+    const b = kaoyanBand(res.score || 0, 20)
+    res.band = b.range
+    res.level = b.level
+    res.upgradeTips = res.improvements || []
+  }
+  return res
 }
 
 function splitSentences(text) {
@@ -310,5 +333,57 @@ function rulePlan(profile, stats) {
     focus: weakWriting ? ['写作表达', '词汇产出'] : ['词汇巩固', '听力精听'],
     days,
     tips: ['每天先复习到期词汇，再做输出训练', '写作坚持"先写后对照"', '听力用 0.9x-1.0x 精听跟读'],
+  }
+}
+
+// ---------------- 英译汉批改（考研翻译 Scene） ----------------
+export async function gradeEtoC({ source, reference, userText, exam = 'kaoyan' }) {
+  if (hasKey()) {
+    try {
+      const sys = `你是考研英语翻译阅卷老师，批改学生的英译汉。请严格输出 JSON：
+{"score":0-100,"comprehension":0-100,"expression":0-100,"overall":"80字总评","sentences":[{"source":"英文原句","userTranslation":"学生译文","type":"理解偏差|表达问题|语法难点|较好","issue":"问题","suggestion":"改进"}],"improvements":["可执行建议"],"reference":"参考译文"}
+要求：区分【理解偏差】与【表达问题】；指出长难句的语法难点；标点与用词要贴近中文表达习惯。`
+      const user = `英文原文：${source}\n参考译文：${reference || '（无）'}\n学生译文：${userText}`
+      const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: user }], { json: true, temperature: 0.3, maxTokens: 1500 })
+      const parsed = parseJson(raw)
+      if (parsed) return finalizeEtoC({ ...parsed, source: 'ai' }, exam)
+    } catch (e) { console.warn('[ai] gradeEtoC fallback:', e.message) }
+  }
+  return finalizeEtoC({ ...ruleGradeEtoC({ source, reference, userText }), source: 'rule' }, exam)
+}
+
+function finalizeEtoC(res, exam) {
+  if (!res.reference) res.reference = undefined
+  const b = kaoyanBand(res.score || 0, 10)
+  res.level = b.level; res.band = b.range
+  return res
+}
+
+function ruleGradeEtoC({ source, reference, userText }) {
+  const ref = (reference || '').replace(/[\s，。；、,.;:]/g, '')
+  const user = (userText || '').replace(/[\s，。；、,.;:]/g, '')
+  const bigrams = (s) => { const a = []; for (let i = 0; i < s.length - 1; i++) a.push(s.slice(i, i + 2)); return a }
+  const rb = bigrams(ref); const ub = new Set(bigrams(user))
+  let hit = 0; rb.forEach((x) => { if (ub.has(x)) hit++ })
+  const comp = rb.length ? Math.round((hit / rb.length) * 100) : (user.length ? 60 : 0)
+  const lenRatio = ref.length ? user.length / ref.length : (user.length ? 1 : 0)
+  let expr = 80
+  if (lenRatio < 0.6 || lenRatio > 1.8) expr -= 25
+  if (!/[，。；！？]/.test(userText || '')) expr -= 10
+  expr = Math.max(30, Math.min(100, expr))
+  const score = Math.round(comp * 0.6 + expr * 0.4)
+  const srcLen = (source || '').length
+  const sentences = []
+  let type = '较好', issue = '', suggestion = ''
+  if (comp < 50) { type = '理解偏差'; issue = '关键信息与参考译文差异较大，可能存在理解偏差'; suggestion = '先划出主干（主谓宾），再逐层翻译修饰成分' }
+  else if (lenRatio < 0.6) { type = '表达问题'; issue = '译文信息量偏少，可能有漏译'; suggestion = '补全修饰语与逻辑连接，避免漏译' }
+  else if (srcLen > 60 && user.length < srcLen * 0.4) { type = '语法难点'; issue = '长难句结构未充分展开'; suggestion = '拆分长句，先译主句再译从句' }
+  sentences.push({ source, userTranslation: userText, type, issue, suggestion })
+  return {
+    score, comprehension: comp, expression: expr,
+    overall: `理解度 ${comp}、表达 ${expr}，综合 ${score}（自动规则评估）。建议逐句对照参考译文。`,
+    sentences,
+    improvements: comp < 60 ? ['抓主干、再补修饰，减少理解偏差'] : ['适当调整语序与断句，使中文更自然', '专业/抽象名词给出符合中文习惯的对应表达'],
+    reference,
   }
 }

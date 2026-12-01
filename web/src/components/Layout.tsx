@@ -14,6 +14,8 @@ const NAV = [
   { to: '/mock', label: '模考', icon: 'chart' },
   { to: '/grammar', label: '语法图谱', icon: 'layers' },
   { to: '/wrong', label: '错题本', icon: 'book' },
+  { to: '/translation', label: '英译汉', icon: 'pen' },
+  { to: '/corpus', label: '语料库', icon: 'layers' },
   { to: '/word-sentence', label: '词连句', icon: 'layers' },
   { to: '/writing', label: '写作', icon: 'pen' },
   { to: '/listening', label: '听力', icon: 'ear' },

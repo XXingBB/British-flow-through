@@ -39,6 +39,8 @@ export interface WritingResult {
   strengths: string[]
   improvements: string[]
   source: string
+  band?: string
+  upgradeTips?: string[]
 }
 
 const TOKEN_KEY = 'bft_token'

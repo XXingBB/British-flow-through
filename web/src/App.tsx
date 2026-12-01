@@ -21,6 +21,8 @@ import Assessment from './pages/Assessment'
 import Mock from './pages/Mock'
 import Grammar from './pages/Grammar'
 import Wrong from './pages/Wrong'
+import Etoc from './pages/Etoc'
+import Corpus from './pages/Corpus'
 
 function Splash() {
   return (
@@ -69,6 +71,8 @@ export default function App() {
         <Route path="/grammar" element={<Grammar />} />
         <Route path="/grammar/:id" element={<Grammar />} />
         <Route path="/wrong" element={<Wrong />} />
+        <Route path="/translation" element={<Etoc />} />
+        <Route path="/corpus" element={<Corpus />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
         <Route path="/listening" element={<Listening />} />

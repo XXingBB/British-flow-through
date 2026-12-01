@@ -440,6 +440,15 @@ export function initDb() {
     read INTEGER DEFAULT 0,
     created_at TEXT DEFAULT ${DEF}
   );
+
+  CREATE TABLE IF NOT EXISTS translation_prompts (
+    id TEXT PRIMARY KEY,
+    exam TEXT,
+    level TEXT,
+    source_text TEXT NOT NULL,
+    reference TEXT,
+    hint TEXT
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

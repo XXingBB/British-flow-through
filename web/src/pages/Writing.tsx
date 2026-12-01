@@ -112,7 +112,7 @@ export default function Writing() {
                     <div className="text-center"><div className="text-2xl font-extrabold leading-none">{result.score}</div><div className="text-[10px] mt-1">/ 100</div></div>
                   </div>
                   <div className="flex-1 min-w-[160px]">
-                    <div className="flex items-center gap-2"><span className="text-lg font-extrabold text-slate-900">{result.level}</span><span className="chip bg-slate-100 text-slate-500">{result.source === 'ai' ? 'AI 批改' : '规则评估'}</span></div>
+                    <div className="flex items-center gap-2 flex-wrap"><span className="text-lg font-extrabold text-slate-900">{result.level}</span>{result.band && <span className="chip bg-violet-50 text-violet-600">{result.band}</span>}<span className="chip bg-slate-100 text-slate-500">{result.source === 'ai' ? 'AI 批改' : '规则评估'}</span></div>
                     <p className="text-sm text-slate-600 mt-1 leading-relaxed">{result.overall}</p>
                   </div>
                 </div>

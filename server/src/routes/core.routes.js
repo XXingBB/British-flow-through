@@ -2,7 +2,7 @@ import express from 'express'
 import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
-import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, hasKey } from '../ai.js'
+import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, gradeEtoC, hasKey } from '../ai.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
 import * as EX from '../exam.js'
@@ -708,6 +708,42 @@ router.get('/notifications', (req, res) => {
 router.post('/notifications/:id/read', (req, res) => {
   db.prepare('UPDATE notifications SET read=1 WHERE id=? AND user_id=?').run(req.params.id, req.user.id)
   res.json({ ok: true })
+})
+
+// ================= 英译汉批改（考研翻译） =================
+router.get('/practice/etoc/prompts', (req, res) => {
+  const exam = req.query.exam
+  const rows = exam
+    ? db.prepare('SELECT * FROM translation_prompts WHERE exam=? ORDER BY id').all(exam)
+    : db.prepare('SELECT * FROM translation_prompts ORDER BY exam, id').all()
+  res.json({ items: rows })
+})
+router.post('/practice/etoc/grade', wrap(async (req, res) => {
+  const gate = FEAT.consumeFeature(req.user.id, 'writing')
+  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
+  const { promptId, text } = req.body || {}
+  if (!text || text.trim().length < 3) return res.status(400).json({ error: '请先写下你的中文译文' })
+  const p = db.prepare('SELECT * FROM translation_prompts WHERE id=?').get(promptId)
+  const exam = p?.exam || req.user.exam_goal || 'kaoyan'
+  const result = await gradeEtoC({ source: p?.source_text || req.body?.source || '', reference: p?.reference || '', userText: text, exam })
+  db.prepare(`INSERT INTO writing_submissions (user_id, prompt_id, prompt_text, user_text, ai_raw, score, level, labels_json, source)
+    VALUES (?,?,?,?,?,?,?,?,'etoc')`).run(req.user.id, promptId || null, p?.source_text || '', text, JSON.stringify(result), result.score ?? null, result.level || '', JSON.stringify({ sentences: result.sentences, comprehension: result.comprehension, expression: result.expression, improvements: result.improvements, band: result.band }))
+  bumpDaily(req.user.id, 'writings', 1, 3)
+  bumpDaily(req.user.id, 'ai_calls', 1)
+  RW.addPoints(req.user.id, { action: 'writing', points: 15, maxTimesPerDay: 3, note: '英译汉批改' })
+  res.json({ result, prompt: p ? { id: p.id, level: p.level, source_text: p.source_text, reference: p.reference, hint: p.hint } : null, charged: gate.charged, usage: gate.usage })
+}))
+
+// ================= 个人语料库 =================
+router.get('/practice/corpus', (req, res) => {
+  const uid = req.user.id
+  const sents = db.prepare('SELECT * FROM sentence_submissions WHERE user_id=? ORDER BY id DESC LIMIT 100').all(uid)
+  const writes = db.prepare('SELECT * FROM writing_submissions WHERE user_id=? ORDER BY id DESC LIMIT 100').all(uid)
+  const items = []
+  sents.forEach((s) => items.push({ id: 's' + s.id, kind: '词连句', word: s.word, step: s.step, text: s.user_text, score: s.score, createdAt: s.created_at }))
+  writes.forEach((w) => items.push({ id: 'w' + w.id, kind: w.source === 'etoc' ? '英译汉' : '中译英', prompt: w.prompt_text, text: w.user_text, score: w.score, level: w.level, createdAt: w.created_at }))
+  items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+  res.json({ items })
 })
 
 export default router

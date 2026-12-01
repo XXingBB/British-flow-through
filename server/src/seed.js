@@ -197,7 +197,28 @@ export function ensureSeed() {
   const s = seedSiteContent()
   const m = seedMock()
   const g = seedGrammar()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g }
+  const e2c = seedE2C()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c }
+}
+
+const E2C_PROMPTS = [
+  { id: 'e2c-ky-1', exam: 'kaoyan', level: 'sentence', source: 'It is not uncommon for scholars to disagree about the interpretation of historical evidence.', reference: '学者们对历史证据的解读存在分歧，这并不罕见。', hint: '注意形式主语 It is not uncommon for... to... 的译法。' },
+  { id: 'e2c-ky-2', exam: 'kaoyan', level: 'sentence', source: 'The extent to which technology shapes our habits is often underestimated.', reference: '技术塑造我们习惯的程度往往被低估。', hint: 'to which 引导定语从句修饰 extent，可译为“程度”。' },
+  { id: 'e2c-ky-3', exam: 'kaoyan', level: 'paragraph', source: 'Rather than treating failure as a final verdict, successful people tend to regard it as feedback that guides adjustment.', reference: '成功者往往并不把失败当作最终结论，而是将其视为指导调整的反馈。', hint: 'Rather than 表取舍；that 引导定语从句修饰 feedback。' },
+  { id: 'e2c-ky-4', exam: 'kaoyan', level: 'sentence', source: 'What matters is not how fast you read but how well you understand what you read.', reference: '重要的不在于你读得多快，而在于你对所读内容理解得多好。', hint: 'What matters 主语从句；not...but... 并列。' },
+  { id: 'e2c-c6-1', exam: 'cet6', level: 'sentence', source: 'Although the plan seemed practical at first, it proved difficult to carry out.', reference: '尽管该计划起初看似可行，但事实证明难以实施。', hint: 'Although 让步；prove + adj. 表“结果是”。' },
+  { id: 'e2c-c6-2', exam: 'cet6', level: 'sentence', source: 'People who are open to new ideas are more likely to adapt to rapid change.', reference: '乐于接受新观念的人更有可能适应快速变化。', hint: 'who 引导定语从句；be likely to 表可能性。' },
+  { id: 'e2c-c4-1', exam: 'cet4', level: 'sentence', source: 'Learning to manage your time is as important as learning new knowledge.', reference: '学会管理时间和学习新知识同样重要。', hint: 'as...as 同级比较。' },
+  { id: 'e2c-c4-2', exam: 'cet4', level: 'sentence', source: 'The more you practice, the more confident you will become.', reference: '你练习得越多，就会越自信。', hint: 'the more..., the more... 结构。' },
+]
+
+export function seedE2C() {
+  initDb()
+  const stmt = db.prepare(`INSERT INTO translation_prompts (id, exam, level, source_text, reference, hint)
+    VALUES (?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET exam=EXCLUDED.exam, level=EXCLUDED.level, source_text=EXCLUDED.source_text, reference=EXCLUDED.reference, hint=EXCLUDED.hint`)
+  E2C_PROMPTS.forEach((p) => stmt.run(p.id, p.exam, p.level, p.source, p.reference, p.hint))
+  return { count: E2C_PROMPTS.length }
 }
 
 export function seedGrammar() {

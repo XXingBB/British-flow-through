@@ -45,6 +45,8 @@ export default function Dashboard() {
     { icon: 'chart', title: '模考', desc: '全真模拟 · 判分', to: '/mock', tone: 'bg-rose-50 text-rose-500' },
     { icon: 'layers', title: '语法图谱', desc: '知识点 · 前置路径', to: '/grammar', tone: 'bg-indigo-50 text-indigo-600' },
     { icon: 'book', title: '错题本', desc: '归类 · 重测', to: '/wrong', tone: 'bg-amber-50 text-amber-600' },
+    { icon: 'pen', title: '英译汉', desc: '考研翻译批改', to: '/translation', tone: 'bg-rose-50 text-rose-500' },
+    { icon: 'layers', title: '语料库', desc: '我的输出沉淀', to: '/corpus', tone: 'bg-slate-100 text-slate-600' },
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },
