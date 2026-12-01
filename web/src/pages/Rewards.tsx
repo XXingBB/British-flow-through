@@ -8,12 +8,19 @@ export default function Rewards() {
   const [plans, setPlans] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
+  const [payProducts, setPayProducts] = useState<any[]>([])
+  const [payProviders, setPayProviders] = useState<any>(null)
+  const [payProvider, setPayProvider] = useState<'wechat' | 'alipay'>('wechat')
+  const [payOrder, setPayOrder] = useState<any>(null)
+  const [payBusy, setPayBusy] = useState<string | null>(null)
+  const [payModal, setPayModal] = useState(false)
 
   async function load() {
     const d = await api.get('/rewards/summary')
     setSum(d)
     const [inv, mp] = await Promise.all([api.get('/rewards/invite'), api.get('/rewards/member-plans')])
     setInvite(inv); setPlans(mp.plans || [])
+    const pp = await api.get('/payments/products'); setPayProducts(pp.products || []); setPayProviders(pp.providers || {})
   }
   useEffect(() => { load().catch(() => {}).finally(() => setLoading(false)) }, [])
 
@@ -24,6 +31,29 @@ export default function Rewards() {
     setBusy('member' + days)
     try { const d = await api.post('/rewards/membership', { days }); toast(`已开通会员 ${d.days} 天，扣除 ${d.cost} 积分`); await load() }
     catch (e: any) { toast(e.message, 'err') } finally { setBusy(null) }
+  }
+
+  async function buy(prod: any) {
+    setPayBusy(prod.id)
+    try { const d = await api.post('/payments/orders', { productId: prod.id, provider: payProvider }); setPayOrder(d); setPayModal(true); pollOrder(d.order.id) }
+    catch (e: any) { toast(e.message, 'err') } finally { setPayBusy(null) }
+  }
+  function pollOrder(id: string) {
+    let n = 0
+    const timer = setInterval(async () => {
+      try {
+        const d = await api.get('/payments/orders/' + id)
+        setPayOrder((o: any) => (o ? { ...o, order: d.order } : o))
+        if (d.order.status === 'paid') { clearInterval(timer); toast('支付成功，权益已到账'); await load(); setTimeout(() => setPayModal(false), 1200) }
+      } catch {}
+      if (++n > 90) clearInterval(timer)
+    }, 2000)
+  }
+  async function mockPay() {
+    try {
+      const d = await api.post('/payments/mock-pay', { orderId: payOrder.order.id })
+      setPayOrder((o: any) => ({ ...o, order: d.order })); toast('支付成功，权益已到账'); await load(); setTimeout(() => setPayModal(false), 900)
+    } catch (e: any) { toast(e.message, 'err') }
   }
 
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
@@ -61,7 +91,30 @@ export default function Rewards() {
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">支付通道暂未接入，当前使用积分开通会员。</p>
+        <p className="text-[11px] text-slate-400 mt-2">也可用积分开通；微信 / 支付宝在线支付见下方。</p>
+      </div>
+
+      {/* 在线支付 */}
+      <div className="card p-5">
+        <div className="section-title mb-1">在线支付开通（微信 / 支付宝）</div>
+        <p className="text-xs text-slate-400 mb-3">购买会员或积分包；未配置商户号时将使用沙箱模拟支付。</p>
+        <div className="flex gap-2 mb-3">
+          {(['wechat', 'alipay'] as const).map((k) => (
+            <button key={k} onClick={() => setPayProvider(k)} className={`chip border flex items-center gap-1 ${payProvider === k ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+              <Icon name={k === 'wechat' ? 'sparkles' : 'chart'} className="w-3.5 h-3.5" />{k === 'wechat' ? '微信支付' : '支付宝'}
+              {payProviders && !payProviders[k] && <span className="text-[10px] opacity-70">沙箱</span>}
+            </button>
+          ))}
+        </div>
+        <div className="grid sm:grid-cols-2 gap-2">
+          {payProducts.map((prod: any) => (
+            <div key={prod.id} className="rounded-xl border border-slate-100 p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0"><div className="font-semibold text-slate-800 text-sm">{prod.name}</div><div className="text-[11px] text-slate-400 line-clamp-1">{prod.desc}</div></div>
+              <div className="text-right shrink-0"><div className="font-extrabold text-brand-600">¥{(prod.priceCents / 100).toFixed(2)}</div><button onClick={() => buy(prod)} disabled={payBusy === prod.id} className="mt-1 chip bg-brand-600 text-white">{payBusy === prod.id ? <Spinner className="w-3.5 h-3.5" /> : '购买'}</button></div>
+            </div>
+          ))}
+          {!payProducts.length && <div className="text-xs text-slate-400 col-span-2">暂无商品</div>}
+        </div>
       </div>
 
       {/* 邀请好友 */}
@@ -86,6 +139,31 @@ export default function Rewards() {
           <span className="text-slate-500">累计获得 <b className="text-brand-600">{invite?.pointsEarned ?? 0}</b> 积分</span>
         </div>
       </div>
+      {payModal && payOrder && (
+        <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center px-4" onClick={() => setPayModal(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="text-lg font-bold text-slate-900 mb-1">支付订单</div>
+            <div className="text-sm text-slate-500">{payOrder.order.productName} · ¥{(payOrder.order.amountCents / 100).toFixed(2)} · {payOrder.order.provider === 'wechat' ? '微信支付' : '支付宝'}</div>
+            <div className="text-[11px] text-slate-400 mt-1">订单号 {payOrder.order.id}</div>
+            {payOrder.order.status === 'paid' ? (
+              <div className="mt-4 text-emerald-600 font-bold">✓ 支付成功，权益已到账</div>
+            ) : payOrder.pay?.mode === 'mock' ? (
+              <div className="mt-4">
+                <div className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2 mb-3">沙箱模式：未配置真实商户号，点击下方完成模拟支付。</div>
+                <button onClick={mockPay} className="btn-primary w-full">模拟支付成功</button>
+              </div>
+            ) : payOrder.pay?.mode === 'wechat_native' ? (
+              <div className="mt-4 text-center">
+                <img src={'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(payOrder.pay.codeUrl)} className="mx-auto rounded-lg" alt="微信支付二维码" />
+                <div className="text-xs text-slate-400 mt-2">请用微信扫码支付</div>
+              </div>
+            ) : payOrder.pay?.mode === 'alipay_page' ? (
+              <div className="mt-4"><a href={payOrder.pay.payUrl} target="_blank" rel="noreferrer" className="btn-primary w-full block text-center">前往支付宝支付</a></div>
+            ) : <div className="mt-4 text-xs text-rose-500">支付信息缺失</div>}
+            <button onClick={() => setPayModal(false)} className="btn-ghost w-full mt-4">关闭</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

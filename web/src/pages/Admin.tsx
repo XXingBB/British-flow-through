@@ -19,6 +19,7 @@ const TABS = [
   { key: 'site', label: '官网内容', icon: 'layers' },
   { key: 'users', label: '用户管理', icon: 'user' },
   { key: 'posts', label: '社区管理', icon: 'layers' },
+  { key: 'orders', label: '订单管理', icon: 'chart' },
 ]
 
 function Modal({ title, children, onClose }: any) {
@@ -44,6 +45,7 @@ export default function Admin() {
   const [users, setUsers] = useState<any[]>([])
   const [userQ, setUserQ] = useState('')
   const [posts, setPosts] = useState<any[]>([])
+  const [orders, setOrders] = useState<any[]>([])
   const [postQ, setPostQ] = useState('')
   const [userModal, setUserModal] = useState<any>(null)
   const [userForm, setUserForm] = useState<any>({ role: 'user', examGoal: 'cet4' })
@@ -78,6 +80,7 @@ export default function Admin() {
     setOv(o); setContent(c)
   }
   async function loadUsers(keyword = userQ) { const d = await api.get(`/admin/users?limit=30&q=${encodeURIComponent(keyword)}`); setUsers(d.items) }
+  async function loadOrders() { try { const d = await api.get('/admin/orders?limit=100'); setOrders(d.items) } catch (e: any) { toast(e.message, 'err') } }
   async function loadPosts(keyword = postQ) { try { const d = await api.get('/admin/posts?limit=100&q=' + encodeURIComponent(keyword)); setPosts(d.items) } catch (e: any) { toast(e.message, 'err') } }
   async function toggleHide(p: any) { try { await api.post('/admin/posts/' + p.id + '/hide', {}); loadPosts() } catch (e: any) { toast(e.message, 'err') } }
   async function delPost(p: any) { if (!confirm('删除该帖子？')) return; try { await api.delete('/admin/posts/' + p.id); toast('已删除'); loadPosts() } catch (e: any) { toast(e.message, 'err') } }
@@ -93,7 +96,7 @@ export default function Admin() {
   async function loadSite() { const d = await api.get('/admin/site'); setSite(d.items) }
 
   useEffect(() => { loadOverview().catch(() => {}).finally(() => setLoading(false)) }, [])
-  useEffect(() => { if (tab === 'users') loadUsers(); if (tab === 'words') loadDatasets(); if (tab === 'site') loadSite(); if (tab === 'posts') loadPosts() }, [tab])
+  useEffect(() => { if (tab === 'users') loadUsers(); if (tab === 'words') loadDatasets(); if (tab === 'site') loadSite(); if (tab === 'posts') loadPosts(); if (tab === 'orders') loadOrders() }, [tab])
 
   async function toggleRole(u: any) {
     try { await api.post(`/admin/users/${u.id}/role`, { role: u.role === 'admin' ? 'user' : 'admin' }); toast('已更新角色'); loadUsers() } catch (e: any) { toast(e.message, 'err') }
@@ -336,6 +339,33 @@ export default function Admin() {
               ))}
               {!posts.length && <div className="py-8 text-center text-slate-400 text-sm">暂无帖子</div>}
             </div>
+          </div>
+        )}
+
+        {tab === 'orders' && (
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
+              <div className="section-title">订单管理 <span className="text-sm font-normal text-slate-400">共 {orders.length} 单 · 营收 ¥{orders.filter((o) => o.status === 'paid').reduce((a, b) => a + Number(b.amount), 0).toFixed(2)}</span></div>
+              <button onClick={loadOrders} className="btn-ghost !py-1.5 !px-3 text-xs">刷新</button>
+            </div>
+            <div className="overflow-x-auto"><table className="w-full text-sm min-w-[720px]">
+              <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-2 pr-3">订单号</th><th className="py-2 pr-3">商品</th><th className="py-2 pr-3">金额</th><th className="py-2 pr-3">渠道</th><th className="py-2 pr-3">状态</th><th className="py-2 pr-3">用户</th><th className="py-2 pr-3">创建</th><th className="py-2">支付</th></tr></thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id} className="border-b border-slate-50 last:border-0">
+                    <td className="py-2 pr-3 font-mono text-[11px] text-slate-500">{o.id}</td>
+                    <td className="py-2 pr-3 text-slate-700">{o.product}</td>
+                    <td className="py-2 pr-3 font-semibold text-slate-800">¥{Number(o.amount).toFixed(2)}</td>
+                    <td className="py-2 pr-3">{o.provider === 'wechat' ? <span className="chip bg-emerald-50 text-emerald-600">微信</span> : <span className="chip bg-sky-50 text-sky-600">支付宝</span>}</td>
+                    <td className="py-2 pr-3"><span className={`chip ${o.status === 'paid' ? 'bg-emerald-50 text-emerald-600' : o.status === 'pending' ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'}`}>{o.status}</span></td>
+                    <td className="py-2 pr-3 text-slate-500">{o.user}</td>
+                    <td className="py-2 pr-3 text-[11px] text-slate-400">{o.createdAt}</td>
+                    <td className="py-2 text-[11px] text-slate-400">{o.paidAt || '-'}</td>
+                  </tr>
+                ))}
+                {!orders.length && <tr><td colSpan={8} className="py-8 text-center text-slate-400">暂无订单</td></tr>}
+              </tbody>
+            </table></div>
           </div>
         )}
 

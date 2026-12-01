@@ -9,6 +9,7 @@ import { ensureSeed } from './seed.js'
 import authRoutes from './routes/auth.routes.js'
 import coreRoutes from './routes/core.routes.js'
 import adminRoutes from './routes/admin.routes.js'
+import payRoutes from './routes/pay.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
 import { ipOf } from './geo.js'
@@ -23,6 +24,7 @@ export function createApp({ adminMode = false } = {}) {
   const app = express()
   app.use(cors({ origin: true, credentials: true }))
   app.use(express.json({ limit: '20mb' }))
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }))
   app.use(cookieParser())
 
   // 访问统计：采集 IP（供后台地区统计）
@@ -54,6 +56,7 @@ export function createApp({ adminMode = false } = {}) {
 
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api', payRoutes)
   app.use('/api', coreRoutes)
 
   const dist = path.join(config.root, 'web', 'dist')

@@ -21,6 +21,8 @@ router.get('/overview', async (req, res) => {
   const pointsIssued = Number(db.prepare('SELECT COALESCE(SUM(total_earned),0) c FROM user_points').get().c)
   const pointsBalance = Number(db.prepare('SELECT COALESCE(SUM(balance),0) c FROM user_points').get().c)
   const members = Number(db.prepare("SELECT COUNT(*) c FROM memberships WHERE tier='member' AND expires_at > ?").get(new Date().toISOString()).c)
+  const paidOrders = Number(db.prepare("SELECT COUNT(*) c FROM orders WHERE status='paid'").get().c)
+  const paidRevenueCents = Number(db.prepare("SELECT COALESCE(SUM(amount_cents),0) c FROM orders WHERE status='paid'").get().c)
   const words = Number(db.prepare('SELECT COUNT(*) c FROM words').get().c)
   const listening = Number(db.prepare('SELECT COUNT(*) c FROM listening_items').get().c)
   const prompts = Number(db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c)
@@ -64,7 +66,7 @@ router.get('/overview', async (req, res) => {
   const topPosters = db.prepare('SELECT u.id,u.nickname,u.email,COUNT(p.id) c FROM community_posts p JOIN users u ON u.id=p.user_id GROUP BY u.id,u.nickname,u.email ORDER BY c DESC LIMIT 5').all().map((r) => ({ name: r.nickname || String(r.email).split('@')[0], c: Number(r.c) }))
 
   res.json({
-    kpi: { users, onboarded, activeToday, aiToday, aiMonth, pointsIssued, pointsBalance, members, revenueMock: members * 29 },
+    kpi: { users, onboarded, activeToday, aiToday, aiMonth, pointsIssued, pointsBalance, members, paidOrders, revenueReal: Math.round(paidRevenueCents / 100), revenueMock: members * 29 },
     content: { words, listening, prompts },
     featureUsage, trend, month,
     persona: { byExam, cefr, newUsers7, funnel: { registered: users, onboarded, assessed, mock: mockUsers, active7, tested } },
@@ -159,6 +161,13 @@ router.delete('/users/:id', (req, res) => {
   try { db.prepare('DELETE FROM invite_records WHERE inviter_id=? OR invitee_id=?').run(id, id) } catch {}
   db.prepare('DELETE FROM users WHERE id=?').run(id)
   res.json({ ok: true })
+})
+
+router.get('/orders', (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 50, 200)
+  const rows = db.prepare('SELECT o.*, u.nickname, u.email FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC LIMIT ?').all(limit)
+  const revenueCents = Number(db.prepare("SELECT COALESCE(SUM(amount_cents),0) c FROM orders WHERE status='paid'").get().c)
+  res.json({ items: rows.map((o) => ({ id: o.id, product: o.product_name, amount: o.amount_cents / 100, provider: o.provider, status: o.status, user: o.nickname || String(o.email).split('@')[0], email: o.email, createdAt: o.created_at, paidAt: o.paid_at, txn: o.transaction_id })), revenue: revenueCents / 100, total: rows.length })
 })
 
 router.get('/content', (req, res) => {

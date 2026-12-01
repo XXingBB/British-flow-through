@@ -562,6 +562,23 @@ export function initDb() {
     first_seen TEXT DEFAULT ${DEF},
     last_seen TEXT DEFAULT ${DEF}
   );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    product_id TEXT,
+    product_name TEXT,
+    amount_cents INTEGER,
+    type TEXT,
+    days INTEGER,
+    points INTEGER,
+    provider TEXT,
+    status TEXT DEFAULT 'pending',
+    transaction_id TEXT,
+    raw_json TEXT,
+    created_at TEXT DEFAULT ${DEF},
+    paid_at TEXT
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
