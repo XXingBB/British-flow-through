@@ -34,6 +34,30 @@ export function Icon({ name, className = 'w-5 h-5' }: { name: string; className?
   return <svg {...common}>{icons[name] || icons.sparkles}</svg>
 }
 
+export function BrandMark({ size = 36, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 512 512" className={className} role="img" aria-label="British Flow Through">
+      <defs>
+        <linearGradient id="bftGradUI" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#5c85fb" />
+          <stop offset="1" stopColor="#1a31b8" />
+        </linearGradient>
+        <linearGradient id="bftGreenUI" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#6ee7b7" />
+          <stop offset="1" stopColor="#10b981" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="116" fill="url(#bftGradUI)" />
+      <path d="M104 120 C 200 54 320 54 408 118" fill="none" stroke="url(#bftGreenUI)" strokeWidth="30" strokeLinecap="round" />
+      <rect x="170" y="150" width="56" height="272" rx="28" fill="#ffffff" />
+      <path d="M226 150 H292 A66 66 0 0 1 292 282 H226 Z" fill="#ffffff" />
+      <path d="M226 282 H304 A70 70 0 0 1 304 422 H226 Z" fill="#ffffff" />
+      <ellipse cx="288" cy="216" rx="30" ry="30" fill="#2a49cf" />
+      <ellipse cx="294" cy="352" rx="34" ry="34" fill="#2a49cf" />
+    </svg>
+  )
+}
+
 export function Spinner({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
@@ -43,26 +67,38 @@ export function Spinner({ className = 'w-5 h-5' }: { className?: string }) {
   )
 }
 
-export function ProgressRing({ value, size = 132, stroke = 12, label, sub }: { value: number; size?: number; stroke?: number; label?: string; sub?: string }) {
+export function ProgressRing({ value, size = 132, stroke = 12, label, sub, tone = 'brand' }: { value: number; size?: number; stroke?: number; label?: string; sub?: string; tone?: 'brand' | 'green' }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const v = Math.max(0, Math.min(100, value))
   const off = c - (v / 100) * c
+  const green = tone === 'green'
+  const gradId = green ? 'prgGreen' : 'prg'
+  const innerR = r - stroke / 2 - 1
   return (
     <div className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
+      {green && (
+        <div className="absolute rounded-full" style={{
+          width: innerR * 2, height: innerR * 2,
+          background: 'radial-gradient(circle at 50% 38%, #34d399 0%, #10b981 45%, #047857 100%)',
+          boxShadow: 'inset 0 2px 10px rgba(255,255,255,.28)',
+        }} />
+      )}
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2ff" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={green ? 'rgba(255,255,255,.28)' : '#eef2ff'} strokeWidth={stroke} fill="none" />
         <defs>
-          <linearGradient id="prg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#5c85fb" /><stop offset="100%" stopColor="#203fe0" />
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            {green
+              ? <><stop offset="0%" stopColor="#d1fae5" /><stop offset="100%" stopColor="#10b981" /></>
+              : <><stop offset="0%" stopColor="#5c85fb" /><stop offset="100%" stopColor="#203fe0" /></>}
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="url(#prg)" strokeWidth={stroke} fill="none"
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${gradId})`} strokeWidth={stroke} fill="none"
           strokeDasharray={c} strokeDashoffset={off} strokeLinecap="round" style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.4,.2,.2,1)' }} />
       </svg>
       <div className="absolute text-center">
-        <div className="text-2xl font-extrabold text-slate-900">{label ?? `${Math.round(v)}%`}</div>
-        {sub && <div className="text-xs text-slate-400 mt-0.5">{sub}</div>}
+        <div className={`text-2xl font-extrabold ${green ? 'text-white drop-shadow' : 'text-slate-900'}`}>{label ?? `${Math.round(v)}%`}</div>
+        {sub && <div className={`text-xs mt-0.5 ${green ? 'text-white/80' : 'text-slate-400'}`}>{sub}</div>}
       </div>
     </div>
   )

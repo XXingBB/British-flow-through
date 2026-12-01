@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../store'
-import { Icon, Spinner, toast } from '../components/ui'
+import { Icon, Spinner, toast, BrandMark } from '../components/ui'
 
 export default function Login() {
   const { login } = useAuth()
@@ -53,7 +53,7 @@ export default function Login() {
         <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full bg-white/10 blur-2xl" />
         <div className="absolute -left-10 bottom-10 w-72 h-72 rounded-full bg-brand-400/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-white/15 grid place-items-center text-2xl font-black backdrop-blur">B</div>
+          <BrandMark size={44} className="shrink-0" />
           <div>
             <div className="font-extrabold text-lg">British Flow Through</div>
             <div className="text-white/60 text-xs tracking-wide">英语学习平台 · AI 教练驱动</div>
@@ -81,7 +81,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-5 sm:p-8 min-h-screen lg:min-h-0">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-2xl font-black">B</div>
+            <BrandMark size={44} className="shrink-0" />
             <div className="font-extrabold text-lg text-slate-900">British Flow Through</div>
           </div>
           <div className="card p-6 sm:p-8 animate-fade-up">

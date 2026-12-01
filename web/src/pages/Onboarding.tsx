@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
-import { Icon, Spinner, toast } from '../components/ui'
+import { Icon, Spinner, toast, BrandMark } from '../components/ui'
 
 const EXAMS = [
   { key: 'cet4', desc: '词汇量要求适中，冲刺 425+' },
@@ -41,7 +41,7 @@ export default function Onboarding() {
     <div className="min-h-screen bg-gradient-to-b from-brand-50 to-slate-50 flex items-center justify-center p-4 py-10">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-2xl font-black mx-auto mb-3">B</div>
+          <div className="mb-3 flex justify-center"><BrandMark size={48} /></div>
           <h1 className="text-2xl font-extrabold text-slate-900">设置你的学习目标</h1>
           <p className="muted mt-1">只需 3 步，为你生成个性化学习路径</p>
         </div>

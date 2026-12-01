@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { Icon } from '../components/ui'
+import { Icon, BrandMark } from '../components/ui'
 
 const FEATURES = [
   { icon: 'layers', title: '词连句训练', desc: '词 → 短语 → 句子 → 段落，把「背过」变成「用得出」，AI 逐步即时反馈。' },
@@ -42,7 +42,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur border-b border-slate-100">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center font-black">B</div>
+            <BrandMark size={36} className="shrink-0" />
             <span className="font-extrabold text-slate-900 hidden sm:inline whitespace-nowrap">British Flow Through</span>
           </div>
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
@@ -216,7 +216,7 @@ export default function Landing() {
 
       <footer className="border-t border-slate-100 py-10">
         <div className="max-w-6xl mx-auto px-5 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-slate-400">
-          <div className="flex items-center gap-2"><div className="w-7 h-7 rounded-lg bg-brand-600 text-white grid place-items-center font-black text-sm">B</div>British Flow Through</div>
+          <div className="flex items-center gap-2"><BrandMark size={28} />British Flow Through</div>
           <div>词库来源：ECDICT (MIT) · Word Atlas (CC BY 4.0) · 本地真题词表加工</div>
           <div>© 2026 British Flow Through · 多端自适应 (手机/平板/PC)</div>
         </div>

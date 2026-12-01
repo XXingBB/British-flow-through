@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ReactNode } from 'react'
 import { useAuth } from './store'
+import { BrandMark } from './components/ui'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -21,7 +22,7 @@ function Splash() {
   return (
     <div className="min-h-screen grid place-items-center bg-gradient-to-br from-brand-600 to-brand-800 text-white">
       <div className="text-center animate-pop">
-        <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur grid place-items-center mx-auto mb-4 text-3xl font-black">B</div>
+        <div className="w-16 h-16 rounded-2xl bg-white/15 backdrop-blur grid place-items-center mx-auto mb-4"><BrandMark size={44} /></div>
         <div className="text-xl font-extrabold tracking-tight">British Flow Through</div>
         <div className="text-white/60 text-sm mt-1">正在加载…</div>
       </div>

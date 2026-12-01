@@ -65,7 +65,7 @@ export default function Dashboard() {
             <div className="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
             <div className="relative flex items-center gap-5 flex-wrap">
               <div className="rounded-2xl bg-white/10 backdrop-blur p-2">
-                <ProgressRing value={todayPct} size={120} stroke={12} label={`${today?.minutes || 0}′`} sub={`今日 / 目标 ${dayGoal}′`} />
+                <ProgressRing value={todayPct} size={120} stroke={12} tone="green" label={`${today?.minutes || 0}′`} sub={`今日 / 目标 ${dayGoal}′`} />
               </div>
               <div className="flex-1 min-w-[180px]">
                 <div className="text-white/70 text-sm">今日学习时长</div>

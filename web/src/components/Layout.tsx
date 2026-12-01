@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store'
 import { api, EXAM_LABEL } from '../api'
-import { Icon } from './ui'
+import { Icon, BrandMark } from './ui'
 import CoachDrawer from './CoachDrawer'
 import UpgradeModal from './UpgradeModal'
 
@@ -29,7 +29,7 @@ const MOBILE_NAV = [
 function Logo({ compact }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center font-black shadow-sm">B</div>
+      <BrandMark size={36} className="shrink-0" />
       {!compact && (
         <div className="leading-tight">
           <div className="font-extrabold text-slate-900 text-[15px]">British Flow Through</div>

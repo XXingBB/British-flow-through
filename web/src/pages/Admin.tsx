@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
-import { Icon, Spinner, StatCard, toast } from '../components/ui'
+import { Icon, Spinner, StatCard, toast, BrandMark } from '../components/ui'
 
 const TABS = [
   { key: 'overview', label: '运营总览', icon: 'chart' },
@@ -106,7 +106,7 @@ export default function Admin() {
       <header className="sticky top-0 z-30 bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white grid place-items-center font-black">A</div>
+            <BrandMark size={36} className="shrink-0" />
             <div><div className="font-extrabold text-slate-900 leading-tight">后台管理平台</div><div className="text-[10.5px] text-slate-400">British Flow Through · Admin · :4100</div></div>
           </div>
           <div className="flex items-center gap-2">
