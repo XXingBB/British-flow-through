@@ -541,6 +541,17 @@ export function initDb() {
     created_at TEXT DEFAULT ${DEF},
     UNIQUE(invitee_id)
   );
+
+  CREATE TABLE IF NOT EXISTS word_datasets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    filename TEXT,
+    format TEXT,
+    exam TEXT,
+    word_count INTEGER DEFAULT 0,
+    note TEXT,
+    created_at TEXT DEFAULT ${DEF}
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
@@ -554,6 +565,7 @@ export function initDb() {
   ensureColumn('mock_papers', 'reading_passage', 'TEXT')
   ensureColumn('users', 'invite_code', 'TEXT')
   ensureColumn('users', 'invited_by', 'INTEGER')
+  ensureColumn('words', 'dataset_id', 'TEXT')
 
   return db
 }

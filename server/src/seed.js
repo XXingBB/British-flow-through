@@ -211,7 +211,8 @@ export function ensureSeed() {
   const kb = seedKb()
   const grp = seedGroups()
   const pk = seedPacks()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp, packs: pk }
+  const ds = seedDatasets()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp, packs: pk, datasets: ds }
 }
 
 const E2C_PROMPTS = [
@@ -443,4 +444,13 @@ export function seedPacks() {
   let total = 0
   PACKS.forEach((p) => p.words.forEach((w, j) => { iw.run(`${p.id}-${j}`, p.id, w[0], w[1], w[2], w[3], j); total++ }))
   return { packs: PACKS.length, words: total }
+}
+
+export function seedDatasets() {
+  initDb()
+  db.prepare("INSERT INTO word_datasets (id, name, filename, format, exam, word_count, note) VALUES ('ds-system','内置词库（系统）','内置','system','',0,'平台内置词表（不可删除）') ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name").run()
+  db.prepare("UPDATE words SET dataset_id='ds-system' WHERE dataset_id IS NULL").run()
+  const c = Number(db.prepare("SELECT COUNT(*) c FROM words WHERE dataset_id='ds-system'").get().c)
+  db.prepare("UPDATE word_datasets SET word_count=? WHERE id='ds-system'").run(c)
+  return { system: c }
 }

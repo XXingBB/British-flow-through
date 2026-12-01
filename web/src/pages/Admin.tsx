@@ -6,7 +6,7 @@ import { Icon, Spinner, StatCard, toast, BrandMark } from '../components/ui'
 
 const TABS = [
   { key: 'overview', label: '运营总览', icon: 'chart' },
-  { key: 'words', label: '词汇管理', icon: 'book' },
+  { key: 'words', label: '数据集管理', icon: 'book' },
   { key: 'site', label: '官网内容', icon: 'layers' },
   { key: 'users', label: '用户管理', icon: 'user' },
 ]
@@ -42,6 +42,16 @@ export default function Admin() {
   const [wordForm, setWordForm] = useState<any>({ exam: 'cet4', kind: 'word' })
   const [importText, setImportText] = useState('')
   const [showImport, setShowImport] = useState(false)
+  // datasets
+  const [datasets, setDatasets] = useState<any[]>([])
+  const [dsName, setDsName] = useState('')
+  const [dsExam, setDsExam] = useState('kaoyan')
+  const [dsFileName, setDsFileName] = useState('')
+  const [dsFormat, setDsFormat] = useState('csv')
+  const [dsContent, setDsContent] = useState('')
+  const [dsBusy, setDsBusy] = useState(false)
+  const [previewDs, setPreviewDs] = useState<any>(null)
+  const [previewWords, setPreviewWords] = useState<any[]>([])
   // site
   const [site, setSite] = useState<any[]>([])
   const [editSite, setEditSite] = useState<any>(null)
@@ -59,7 +69,7 @@ export default function Admin() {
   async function loadSite() { const d = await api.get('/admin/site'); setSite(d.items) }
 
   useEffect(() => { loadOverview().catch(() => {}).finally(() => setLoading(false)) }, [])
-  useEffect(() => { if (tab === 'users') loadUsers(); if (tab === 'words') loadWords(); if (tab === 'site') loadSite() }, [tab])
+  useEffect(() => { if (tab === 'users') loadUsers(); if (tab === 'words') loadDatasets(); if (tab === 'site') loadSite() }, [tab])
 
   async function toggleRole(u: any) {
     try { await api.post(`/admin/users/${u.id}/role`, { role: u.role === 'admin' ? 'user' : 'admin' }); toast('已更新角色'); loadUsers() } catch (e: any) { toast(e.message, 'err') }
@@ -85,6 +95,33 @@ export default function Admin() {
     if (!importText.trim()) return toast('请粘贴内容', 'err')
     try { const d = await api.post('/admin/words/import', { exam: wordExam || 'cet4', text: importText }); toast(`已导入 ${d.imported} 条`); setImportText(''); setShowImport(false); loadWords(); loadOverview() } catch (e: any) { toast(e.message, 'err') }
   }
+
+  async function loadDatasets() { try { const d = await api.get('/admin/datasets'); setDatasets(d.items) } catch (e: any) { toast(e.message, 'err') } }
+  function onDatasetFile(e: any) {
+    const f = e.target.files && e.target.files[0]; if (!f) return
+    setDsFileName(f.name); setDsFormat(/\.json$/i.test(f.name) ? 'json' : 'csv')
+    const reader = new FileReader(); reader.onload = () => setDsContent(String(reader.result || '')); reader.readAsText(f)
+    if (!dsName) setDsName(f.name.replace(/\.(csv|json)$/i, ''))
+  }
+  async function importDataset() {
+    if (!dsName.trim()) return toast('请填写数据集名称', 'err')
+    if (!dsContent.trim()) return toast('请选择 CSV/JSON 文件', 'err')
+    setDsBusy(true)
+    try {
+      const d = await api.post('/admin/datasets/import', { name: dsName, filename: dsFileName, format: dsFormat, exam: dsExam, content: dsContent })
+      toast(`导入成功：${d.imported} 条${d.skipped ? `，跳过 ${d.skipped}` : ''}`)
+      setDsName(''); setDsFileName(''); setDsContent('')
+      const el = document.getElementById('ds-file') as HTMLInputElement | null; if (el) el.value = ''
+      await loadDatasets(); await loadOverview()
+    } catch (e: any) { toast(e.message, 'err') } finally { setDsBusy(false) }
+  }
+  async function delDataset(ds: any) {
+    if (ds.system) return toast('系统词库不可删除', 'err')
+    if (!confirm(`删除数据集「${ds.name}」及其 ${ds.wordCount} 条词？`)) return
+    try { await api.delete('/admin/datasets/' + ds.id); toast('已删除'); loadDatasets(); loadOverview() } catch (e: any) { toast(e.message, 'err') }
+  }
+  async function previewDataset(ds: any) { try { const d = await api.get('/admin/datasets/' + ds.id + '/words?limit=20'); setPreviewWords(d.items); setPreviewDs(ds) } catch (e: any) { toast(e.message, 'err') } }
+
   function openNewSite() { setEditSite({}); setSiteForm({ slot: 'entry', title: '', content: '', link: '', sort: 0, active: 1 }) }
   function openEditSite(s: any) { setEditSite(s); setSiteForm({ ...s }) }
   async function saveSite() {
@@ -170,34 +207,37 @@ export default function Admin() {
         )}
 
         {tab === 'words' && (
-          <div className="card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div className="section-title">词汇管理 <span className="text-sm font-normal text-slate-400">共 {wordTotal} 条</span></div>
-              <div className="flex flex-wrap gap-2">
-                <input value={wordQ} onChange={(e) => setWordQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadWords()} placeholder="搜索单词/释义" className="input !py-2 !w-44" />
-                <select value={wordExam} onChange={(e) => setWordExam(e.target.value)} className="input !py-2 !w-32"><option value="">全部考试</option><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option></select>
-                <button onClick={loadWords} className="btn-ghost !py-2">搜索</button>
-                <button onClick={() => setShowImport(true)} className="btn-ghost !py-2">批量导入</button>
-                <button onClick={openNewWord} className="btn-primary !py-2">+ 新增词条</button>
+          <div className="space-y-4">
+            <div className="card p-5">
+              <div className="section-title mb-1">上传数据集（JSON / CSV）</div>
+              <p className="text-xs text-slate-400 mb-3">结构化文件批量导入。CSV 需含表头（word, meaning, phonetic, pos, exam, difficulty, tags）；JSON 为对象数组或 {"{ words: [...] }"}。</p>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div><label className="label">数据集名称</label><input className="input" value={dsName} onChange={(e) => setDsName(e.target.value)} placeholder="如：考研核心词汇 2026" /></div>
+                <div><label className="label">考试</label><select className="input" value={dsExam} onChange={(e) => setDsExam(e.target.value)}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>
+                <div><label className="label">文件 (.csv/.json)</label><input id="ds-file" type="file" accept=".csv,.json,application/json,text/csv" onChange={onDatasetFile} className="input !py-1.5 text-xs" /></div>
+                <div className="flex items-end"><button onClick={importDataset} disabled={dsBusy} className="btn-primary w-full !py-2.5">{dsBusy ? <Spinner className="w-4 h-4" /> : <Icon name="layers" className="w-4 h-4" />}导入数据集</button></div>
               </div>
+              {dsFileName && <div className="text-xs text-slate-400 mt-2">已选：{dsFileName}（{dsFormat.toUpperCase()}，{dsContent.length} 字符）</div>}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[720px]">
-                <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-2 pr-3">单词</th><th className="py-2 pr-3">考试</th><th className="py-2 pr-3">词性</th><th className="py-2 pr-3">释义</th><th className="py-2 pr-3">难度</th><th className="py-2">操作</th></tr></thead>
+            <div className="card p-5">
+              <div className="flex items-center justify-between mb-3"><div className="section-title">数据集列表 <span className="text-sm font-normal text-slate-400">共 {datasets.length} 个</span></div><button onClick={loadDatasets} className="btn-ghost !py-1.5 !px-3 text-xs">刷新</button></div>
+              <div className="overflow-x-auto"><table className="w-full text-sm min-w-[680px]">
+                <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-2 pr-3">名称</th><th className="py-2 pr-3">格式</th><th className="py-2 pr-3">考试</th><th className="py-2 pr-3">词条数</th><th className="py-2 pr-3">来源文件</th><th className="py-2 pr-3">创建时间</th><th className="py-2">操作</th></tr></thead>
                 <tbody>
-                  {words.map((w) => (
-                    <tr key={w.id} className="border-b border-slate-50 last:border-0">
-                      <td className="py-2 pr-3 font-semibold text-slate-800">{w.word}</td>
-                      <td className="py-2 pr-3 text-slate-500">{EXAM_LABEL[w.exam] || w.exam}</td>
-                      <td className="py-2 pr-3 text-slate-500">{w.pos}</td>
-                      <td className="py-2 pr-3 text-slate-600 max-w-[320px] truncate">{w.meaning}</td>
-                      <td className="py-2 pr-3 text-slate-400">{w.difficulty}</td>
-                      <td className="py-2 whitespace-nowrap"><button onClick={() => openEditWord(w)} className="text-xs text-brand-600 font-semibold mr-3">编辑</button><button onClick={() => delWord(w)} className="text-xs text-rose-500 font-semibold">删除</button></td>
+                  {datasets.map((ds) => (
+                    <tr key={ds.id} className="border-b border-slate-50 last:border-0">
+                      <td className="py-2 pr-3 font-semibold text-slate-800">{ds.name}{ds.system && <span className="ml-1 chip bg-slate-800 text-white !py-0 !px-1.5">系统</span>}</td>
+                      <td className="py-2 pr-3 text-slate-500 uppercase">{ds.format}</td>
+                      <td className="py-2 pr-3 text-slate-500">{ds.exam ? (EXAM_LABEL[ds.exam] || ds.exam) : '-'}</td>
+                      <td className="py-2 pr-3 text-slate-700 font-semibold">{ds.wordCount}</td>
+                      <td className="py-2 pr-3 text-slate-400 max-w-[160px] truncate">{ds.filename}</td>
+                      <td className="py-2 pr-3 text-[11px] text-slate-400">{ds.createdAt}</td>
+                      <td className="py-2 whitespace-nowrap"><button onClick={() => previewDataset(ds)} className="text-xs text-brand-600 font-semibold mr-3">预览</button>{!ds.system && <button onClick={() => delDataset(ds)} className="text-xs text-rose-500 font-semibold">删除</button>}</td>
                     </tr>
                   ))}
-                  {!words.length && <tr><td colSpan={6} className="py-8 text-center text-slate-400">暂无词条</td></tr>}
+                  {!datasets.length && <tr><td colSpan={7} className="py-8 text-center text-slate-400">暂无数据集</td></tr>}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </div>
         )}
@@ -253,26 +293,13 @@ export default function Admin() {
         )}
       </main>
 
-      {/* 词汇编辑弹窗 */}
-      {editWord && (
-        <Modal title={editWord.id ? '编辑词条' : '新增词条'} onClose={() => setEditWord(null)}>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-1"><label className="label">单词 *</label><input className="input" value={wordForm.word} onChange={(e) => setWordForm({ ...wordForm, word: e.target.value })} /></div>
-            <div><label className="label">词性</label><input className="input" value={wordForm.pos} onChange={(e) => setWordForm({ ...wordForm, pos: e.target.value })} placeholder="n. / vt." /></div>
-            <div><label className="label">音标</label><input className="input" value={wordForm.phonetic} onChange={(e) => setWordForm({ ...wordForm, phonetic: e.target.value })} /></div>
-            <div><label className="label">考试</label><select className="input" value={wordForm.exam} onChange={(e) => setWordForm({ ...wordForm, exam: e.target.value })}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option></select></div>
-            <div><label className="label">难度</label><input className="input" value={wordForm.difficulty} onChange={(e) => setWordForm({ ...wordForm, difficulty: e.target.value })} placeholder="简单/中等/困难" /></div>
-            <div><label className="label">标签(逗号分隔)</label><input className="input" value={wordForm.tags} onChange={(e) => setWordForm({ ...wordForm, tags: e.target.value })} /></div>
-            <div className="col-span-2"><label className="label">释义</label><textarea className="input resize-none" rows={3} value={wordForm.meaning} onChange={(e) => setWordForm({ ...wordForm, meaning: e.target.value })} /></div>
+      {previewDs && (
+        <Modal title={`预览：${previewDs.name}（前 ${previewWords.length} 条）`} onClose={() => { setPreviewDs(null); setPreviewWords([]) }}>
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full text-sm"><thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-1.5 pr-3">单词</th><th className="py-1.5 pr-3">词性</th><th className="py-1.5">释义</th></tr></thead>
+              <tbody>{previewWords.map((w) => (<tr key={w.id} className="border-b border-slate-50 last:border-0"><td className="py-1.5 pr-3 font-semibold text-slate-800">{w.word}</td><td className="py-1.5 pr-3 text-slate-500">{w.pos}</td><td className="py-1.5 text-slate-600">{w.meaning}</td></tr>))}{!previewWords.length && <tr><td colSpan={3} className="py-6 text-center text-slate-400">空</td></tr>}</tbody>
+            </table>
           </div>
-          <div className="flex justify-end gap-2 mt-5"><button onClick={() => setEditWord(null)} className="btn-ghost">取消</button><button onClick={saveWord} className="btn-primary">保存</button></div>
-        </Modal>
-      )}
-      {showImport && (
-        <Modal title="批量导入词条" onClose={() => setShowImport(false)}>
-          <p className="text-xs text-slate-400 mb-2">每行一条，格式：单词 [Tab/两个空格/逗号] 释义。当前导入到：{EXAM_LABEL[wordExam || 'cet4']}</p>
-          <textarea className="input resize-none font-mono text-xs" rows={8} value={importText} onChange={(e) => setImportText(e.target.value)} placeholder={'abandon  v. 放弃，抛弃\nbenefit  n. 利益；v. 有益于'} />
-          <div className="flex justify-end gap-2 mt-4"><button onClick={() => setShowImport(false)} className="btn-ghost">取消</button><button onClick={doImport} className="btn-primary">导入</button></div>
         </Modal>
       )}
       {editSite && (

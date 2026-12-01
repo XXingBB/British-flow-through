@@ -160,6 +160,102 @@ router.post('/words/import', (req, res) => {
   res.json({ ok: true, imported: ok })
 })
 
+// ---------- 数据集管理（JSON/CSV 批量导入） ----------
+const KEYMAP = { word: ['word', '单词', 'term', '词汇'], meaning: ['meaning', 'translation', '释义', '中文', 'definition', '解释'], phonetic: ['phonetic', '音标'], pos: ['pos', '词性'], difficulty: ['difficulty', '难度'], tags: ['tags', '标签'], exam: ['exam', '考试'], kind: ['kind', '类型'] }
+
+function normRecord(obj, defExam) {
+  const get = (k) => {
+    for (const key of KEYMAP[k]) for (const o in obj) {
+      if (String(o).trim().toLowerCase() === key.toLowerCase() && obj[o] !== '' && obj[o] != null) return obj[o]
+    }
+    return ''
+  }
+  let tags = get('tags')
+  if (typeof tags === 'string') tags = tags.split(/[,，;；]/).map((s) => s.trim()).filter(Boolean)
+  if (!Array.isArray(tags)) tags = []
+  return { word: String(get('word') || '').trim(), meaning: String(get('meaning') || '').trim(), phonetic: String(get('phonetic') || '').trim(), pos: String(get('pos') || '').trim(), difficulty: String(get('difficulty') || '').trim(), exam: String(get('exam') || defExam || 'cet4').trim() || 'cet4', kind: String(get('kind') || 'word').trim() || 'word', tags }
+}
+
+function parseCsv(text) {
+  const rows = []; let row = []; let cur = ''; let inQ = false
+  const push = () => { row.push(cur); cur = '' }
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (inQ) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++ } else inQ = false } else cur += ch }
+    else if (ch === '"') inQ = true
+    else if (ch === ',') push()
+    else if (ch === '\n') { push(); if (row.some((x) => String(x).trim() !== '')) rows.push(row); row = [] }
+    else if (ch !== '\r') cur += ch
+  }
+  push(); if (row.some((x) => String(x).trim() !== '')) rows.push(row)
+  return rows
+}
+
+function csvRecords(text, defExam) {
+  const rows = parseCsv(text); if (!rows.length) return []
+  const header = rows[0].map((h) => String(h).trim())
+  const out = []
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r.some((x) => String(x).trim())) continue
+    const obj = {}; header.forEach((h, j) => { obj[h] = r[j] !== undefined ? r[j] : '' })
+    out.push(normRecord(obj, defExam))
+  }
+  return out
+}
+function jsonRecords(text, defExam) {
+  const d = JSON.parse(text)
+  const arr = Array.isArray(d) ? d : (Array.isArray(d.words) ? d.words : (Array.isArray(d.data) ? d.data : []))
+  return arr.map((x) => normRecord(x, defExam))
+}
+
+router.get('/datasets', (req, res) => {
+  const rows = db.prepare("SELECT * FROM word_datasets ORDER BY (CASE WHEN id='ds-system' THEN 0 ELSE 1 END), created_at DESC, id").all()
+  res.json({ items: rows.map((d) => ({ id: d.id, name: d.name, filename: d.filename, format: d.format, exam: d.exam, wordCount: Number(d.word_count), note: d.note, createdAt: d.created_at, system: d.id === 'ds-system' })), total: rows.reduce((a, d) => a + Number(d.word_count), 0) })
+})
+
+router.get('/datasets/:id/words', (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 100)
+  const items = db.prepare('SELECT id, word, phonetic, pos, meaning, exam, kind, difficulty FROM words WHERE dataset_id=? ORDER BY id LIMIT ?').all(req.params.id, limit)
+  const total = Number(db.prepare('SELECT COUNT(*) c FROM words WHERE dataset_id=?').get(req.params.id).c)
+  res.json({ items, total })
+})
+router.delete('/datasets/:id', (req, res) => {
+  const id = req.params.id
+  if (id === 'ds-system') return res.status(400).json({ error: '系统内置词库不可删除' })
+  const ds = db.prepare('SELECT * FROM word_datasets WHERE id=?').get(id)
+  if (!ds) return res.status(404).json({ error: '数据集不存在' })
+  db.prepare('DELETE FROM words WHERE dataset_id=?').run(id)
+  db.prepare('DELETE FROM word_datasets WHERE id=?').run(id)
+  res.json({ ok: true, deleted: Number(ds.word_count) })
+})
+
+router.post('/datasets/import', (req, res) => {
+  const { name, filename = '', format = 'csv', exam = 'cet4', content = '' } = req.body || {}
+  if (!name || !String(name).trim()) return res.status(400).json({ error: '请填写数据集名称' })
+  if (!content || !String(content).trim()) return res.status(400).json({ error: '文件内容为空' })
+  const fmt = /json/i.test(format) || /\.json$/i.test(filename) ? 'json' : 'csv'
+  let records = []
+  try { records = fmt === 'json' ? jsonRecords(String(content), exam) : csvRecords(String(content), exam) } catch (e) { return res.status(400).json({ error: '文件解析失败：' + (e.message || e) }) }
+  if (!records.length) return res.status(400).json({ error: '未解析到有效记录（JSON 需为数组或 {words:[...]}；CSV 需含表头）' })
+  const dsId = 'ds-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+  const stmt = db.prepare(`INSERT INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table, dataset_id)
+    VALUES (?,?,?,?,?,?,?,?,?,'dataset',?) ON CONFLICT (id) DO NOTHING`)
+  let ok = 0, skipped = 0; const errs = []
+  db.exec('BEGIN')
+  try {
+    records.forEach((r, i) => {
+      if (!r.word) { skipped++; if (errs.length < 5) errs.push(`第 ${i + 2} 行缺少 word`); return }
+      stmt.run(`${dsId}-${String(i + 1).padStart(5, '0')}`, r.word, r.phonetic, r.pos, r.meaning, r.exam, r.kind, r.difficulty, JSON.stringify(r.tags), dsId)
+      ok++
+    })
+    db.exec('COMMIT')
+  } catch (e) { db.exec('ROLLBACK'); return res.status(500).json({ error: '导入失败：' + (e.message || e) }) }
+  if (!ok) return res.status(400).json({ error: '没有可导入的有效词条', skipped, errors: errs })
+  db.prepare("INSERT INTO word_datasets (id, name, filename, format, exam, word_count, note) VALUES (?,?,?,?,?,?,?)")
+    .run(dsId, String(name).trim(), filename, fmt, exam, ok, `导入 ${ok} 条，跳过 ${skipped} 条`)
+  res.json({ ok: true, id: dsId, imported: ok, skipped, errors: errs })
+})
+
 // ---------- 官网内容管理 ----------
 router.get('/site', (req, res) => {
   res.json({ items: db.prepare('SELECT * FROM site_content ORDER BY sort, id').all() })
