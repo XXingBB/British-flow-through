@@ -132,6 +132,17 @@ router.post('/vocab/:id/review', (req, res) => {
   }
   db.prepare('INSERT INTO review_logs (user_id, word_id, rating, prev_interval, new_interval) VALUES (?,?,?,?,?)')
     .run(req.user.id, w.id, rating, prev?.interval_days ?? 0, next.interval_days)
+  // 不认识(0)/模糊(1) → 自动进入错题本；认识/很简单(>=2) → 若曾错则标记掌握
+  if (rating <= 1) {
+    const stem = `${w.word}${w.pos ? ' ' + w.pos : ''} —— ${w.meaning || ''}`
+    const analysis = `音标：${w.phonetic || ''}；释义：${w.meaning || ''}`
+    db.prepare(`INSERT INTO wrong_questions (user_id, source, ref_id, section, knowledge_point, stem, options_json, answer_idx, chosen_idx, analysis)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT (user_id, source, ref_id) DO UPDATE SET chosen_idx=EXCLUDED.chosen_idx, resolved=0, retry_correct=0`)
+      .run(req.user.id, 'vocab', w.id, 'vocab', '词汇辨析', stem, '[]', null, rating, analysis)
+  } else {
+    db.prepare("UPDATE wrong_questions SET resolved=1 WHERE user_id=? AND source='vocab' AND ref_id=?").run(req.user.id, w.id)
+  }
   bumpDaily(req.user.id, 'words_learned', 1, 1)
   const pts = RW.addPoints(req.user.id, { action: 'vocab', points: 2, maxPerDay: 30, note: '词汇复习' })
   res.json({ ok: true, next, awardedPoints: pts })
@@ -654,7 +665,7 @@ router.get('/wrong/list', (req, res) => {
   const rows = db.prepare(`SELECT * FROM wrong_questions WHERE ${where.join(' AND ')} ORDER BY resolved ASC, id DESC`).all(...args)
   const all = db.prepare('SELECT knowledge_point, COUNT(*) c, SUM(CASE WHEN resolved=0 THEN 1 ELSE 0 END) u FROM wrong_questions WHERE user_id=? GROUP BY knowledge_point').all(req.user.id)
   res.json({
-    items: rows.map((r) => ({ id: r.id, source: r.source, section: r.section, knowledgePoint: r.knowledge_point, stem: r.stem, options: JSON.parse(r.options_json || '[]'), answerIdx: r.answer_idx, chosenIdx: r.chosen_idx, analysis: r.analysis, resolved: !!r.resolved, retryCorrect: !!r.retry_correct, createdAt: r.created_at })),
+    items: rows.map((r) => ({ id: r.id, refId: r.ref_id, source: r.source, section: r.section, knowledgePoint: r.knowledge_point, stem: r.stem, options: JSON.parse(r.options_json || '[]'), answerIdx: r.answer_idx, chosenIdx: r.chosen_idx, analysis: r.analysis, resolved: !!r.resolved, retryCorrect: !!r.retry_correct, createdAt: r.created_at })),
     stats: { total: rows.length, byKnowledge: all.map((x) => ({ knowledge: x.knowledge_point, total: x.c, unresolved: x.u })) },
   })
 })

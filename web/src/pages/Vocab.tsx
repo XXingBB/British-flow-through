@@ -6,7 +6,7 @@ import { Icon, Spinner, toast, Empty } from '../components/ui'
 
 const EXAMS = ['cet4', 'cet6', 'kaoyan']
 const RATINGS = [
-  { r: 0, label: '重来', hint: '完全不记得', cls: 'bg-rose-50 text-rose-600 hover:bg-rose-100 border-rose-100' },
+  { r: 0, label: '不认识', hint: '完全不记得', cls: 'bg-rose-50 text-rose-600 hover:bg-rose-100 border-rose-100' },
   { r: 1, label: '模糊', hint: '有印象但不确定', cls: 'bg-amber-50 text-amber-600 hover:bg-amber-100 border-amber-100' },
   { r: 2, label: '认识', hint: '记得，需巩固', cls: 'bg-brand-50 text-brand-600 hover:bg-brand-100 border-brand-100' },
   { r: 3, label: '很简单', hint: '完全掌握', cls: 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-emerald-100' },

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Icon, Spinner, toast, Empty } from '../components/ui'
 
@@ -6,6 +7,7 @@ const SEC_LABEL: Record<string, string> = { vocab: '词汇', reading: '阅读', 
 const FILTERS = [{ k: '', n: '全部' }, { k: 'vocab', n: '词汇' }, { k: 'reading', n: '阅读' }, { k: 'writing', n: '写作' }]
 
 export default function Wrong() {
+  const nav = useNavigate()
   const [data, setData] = useState<any>(null)
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
@@ -62,25 +64,28 @@ export default function Wrong() {
                   <span className="ml-auto text-[11px] text-slate-300">{w.source}</span>
                 </div>
                 <div className="text-[15px] text-slate-800">{w.stem}</div>
-                <div className="grid sm:grid-cols-2 gap-2 mt-3">
-                  {(w.options || []).map((o: string, i: number) => {
-                    const isAns = i === w.answerIdx
-                    const isChosenWrong = i === w.chosenIdx && w.chosenIdx !== w.answerIdx
-                    const cls = isAns ? 'border-emerald-300 bg-emerald-50' : isChosenWrong ? 'border-rose-300 bg-rose-50' : 'border-slate-100'
-                    return (
-                      <button key={i} disabled={!r} onClick={() => doRetry(w, i)}
-                        className={`text-left rounded-lg border-2 p-2.5 text-sm ${cls} ${r ? 'cursor-pointer hover:border-brand-300' : ''}`}>
-                        <span className="inline-block w-5 h-5 rounded-full bg-white/70 text-slate-500 text-[11px] font-bold text-center leading-5 mr-1.5">{String.fromCharCode(65 + i)}</span>{o}
-                        {isAns && <span className="text-emerald-600 text-xs ml-1">✓正确</span>}
-                        {isChosenWrong && <span className="text-rose-500 text-xs ml-1">我的选择</span>}
-                      </button>
-                    )
-                  })}
-                </div>
+                {w.options?.length > 0 && (
+                  <div className="grid sm:grid-cols-2 gap-2 mt-3">
+                    {w.options.map((o: string, i: number) => {
+                      const isAns = i === w.answerIdx
+                      const isChosenWrong = i === w.chosenIdx && w.chosenIdx !== w.answerIdx
+                      const cls = isAns ? 'border-emerald-300 bg-emerald-50' : isChosenWrong ? 'border-rose-300 bg-rose-50' : 'border-slate-100'
+                      return (
+                        <button key={i} disabled={!r} onClick={() => doRetry(w, i)}
+                          className={`text-left rounded-lg border-2 p-2.5 text-sm ${cls} ${r ? 'cursor-pointer hover:border-brand-300' : ''}`}>
+                          <span className="inline-block w-5 h-5 rounded-full bg-white/70 text-slate-500 text-[11px] font-bold text-center leading-5 mr-1.5">{String.fromCharCode(65 + i)}</span>{o}
+                          {isAns && <span className="text-emerald-600 text-xs ml-1">✓正确</span>}
+                          {isChosenWrong && <span className="text-rose-500 text-xs ml-1">我的选择</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
                 <div className="text-xs text-slate-500 mt-2">{w.analysis}</div>
                 {r?.result && <div className={`text-sm mt-2 ${r.result.correct ? 'text-emerald-600' : 'text-rose-500'}`}>{r.result.correct ? '✓ 重测答对，已标记掌握' : '✗ 仍答错，建议复习相关语法点'}</div>}
                 <div className="flex gap-2 mt-3">
-                  {!w.resolved && <button onClick={() => setRetry((x) => ({ ...x, [w.id]: x[w.id] || { chosen: undefined, result: null } }))} className="btn-soft !py-1.5 !px-3 text-xs">重测</button>}
+                  {!w.resolved && w.options?.length > 0 && <button onClick={() => setRetry((x) => ({ ...x, [w.id]: x[w.id] || { chosen: undefined, result: null } }))} className="btn-soft !py-1.5 !px-3 text-xs">重测</button>}
+                  {!w.resolved && !(w.options?.length > 0) && <button onClick={() => nav('/vocab?word=' + w.refId)} className="btn-soft !py-1.5 !px-3 text-xs">去复习</button>}
                   {!w.resolved && <button onClick={() => resolve(w)} className="btn-ghost !py-1.5 !px-3 text-xs">标记已掌握</button>}
                   {r && <button onClick={() => setRetry((x) => { const n = { ...x }; delete n[w.id]; return n })} className="btn-ghost !py-1.5 !px-3 text-xs">关闭重测</button>}
                 </div>
