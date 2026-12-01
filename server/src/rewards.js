@@ -11,7 +11,7 @@ export const MALL = [
 ]
 
 export function ensurePoints(userId) {
-  db.prepare('INSERT OR IGNORE INTO user_points (user_id, balance, total_earned) VALUES (?,0,0)').run(userId)
+  db.prepare('INSERT INTO user_points (user_id, balance, total_earned) VALUES (?,0,0) ON CONFLICT (user_id) DO NOTHING').run(userId)
 }
 
 export function getPoints(userId) {

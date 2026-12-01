@@ -1,20 +1,98 @@
-import { DatabaseSync } from 'node:sqlite'
+import { Worker } from 'node:worker_threads'
 import config from './config.js'
 
-export const db = new DatabaseSync(config.dbPath)
-// 多进程（api/admin 共用同一 SQLite）并发保护
-try { db.exec('PRAGMA busy_timeout = 8000;') } catch {}
-try {
-  const m = db.prepare('PRAGMA journal_mode').get()
-  const mode = m ? String(m.journal_mode || '').toLowerCase() : ''
-  if (mode !== 'wal') db.exec('PRAGMA journal_mode = WAL;')
-} catch (e) { console.warn('[db] set WAL skipped:', e.message) }
-try { db.exec('PRAGMA foreign_keys = ON;') } catch {}
+// ---------------------------------------------------------------------------
+// 同步门面：底层用 worker 承载 async 的 pg Client，主线程用 Atomics.wait 取结果。
+// 这样业务代码（db.prepare(...).get/all/run、db.exec）无需改成 async。
+// ---------------------------------------------------------------------------
+const SAB_SIZE = 64 * 1024 * 1024
+const sab = new SharedArrayBuffer(SAB_SIZE)
+const ctrl = new Int32Array(sab, 0, 2)      // [0]=status(0 wait,1 ok,2 err), [1]=len
+const out = new Uint8Array(sab, 8)
+
+const readySab = new SharedArrayBuffer(8192)
+const rctrl = new Int32Array(readySab, 0, 2)
+const rout = new Uint8Array(readySab, 8)
+const dec = new TextDecoder()
+const enc = new TextEncoder()
+
+const worker = new Worker(new URL('./pg-worker.mjs', import.meta.url), {
+  workerData: { connectionString: config.databaseUrl, sab, readySab },
+})
+worker.unref()
+
+// 同步等待连接就绪
+;(function waitReady() {
+  const r = Atomics.wait(rctrl, 0, 0, 30000)
+  if (Atomics.load(rctrl, 0) === 0) throw new Error('PostgreSQL 连接超时：' + config.databaseUrl)
+  if (Atomics.load(rctrl, 0) === 2) {
+    const len = Atomics.load(rctrl, 1)
+    throw new Error('PostgreSQL 连接失败：' + dec.decode(rout.subarray(0, len)))
+  }
+})()
+
+function toPg(sql) {
+  let s = '', n = 0, inStr = false
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i]
+    if (ch === "'") { inStr = !inStr; s += ch; continue }
+    if (ch === '?' && !inStr) { n++; s += '$' + n; continue }
+    s += ch
+  }
+  return s
+}
+
+function query(sql, params = []) {
+  const isPragma = /^\s*PRAGMA/i.test(sql)
+  if (isPragma) return { rows: [], rowCount: 0 }
+  const pgSql = toPg(sql)
+  const cleanParams = params.map((p) => (p === undefined ? null : p))
+  Atomics.store(ctrl, 0, 0); Atomics.store(ctrl, 1, 0)
+  worker.postMessage({ sql: pgSql, params: cleanParams })
+  for (;;) {
+    const r = Atomics.wait(ctrl, 0, 0, 60000)
+    if (r === 'timed-out' && Atomics.load(ctrl, 0) === 0) throw new Error('PostgreSQL 查询超时')
+    if (Atomics.load(ctrl, 0) !== 0) break
+  }
+  const status = Atomics.load(ctrl, 0)
+  const len = Atomics.load(ctrl, 1)
+  const payload = JSON.parse(dec.decode(out.subarray(0, len)))
+  if (status === 2) { const e = new Error(payload.error || 'PostgreSQL error'); e.code = payload.code; throw e }
+  return payload
+}
+
+function prepare(sql) {
+  return {
+    run(...args) {
+      let s = sql
+      if (/^\s*INSERT/i.test(s) && !/RETURNING/i.test(s)) s += ' RETURNING *'
+      const r = query(s, args)
+      return { changes: r.rowCount || 0, lastInsertRowid: r.rows && r.rows[0] ? r.rows[0].id : undefined }
+    },
+    get(...args) {
+      const r = query(sql, args)
+      return r.rows && r.rows.length ? r.rows[0] : undefined
+    },
+    all(...args) {
+      const r = query(sql, args)
+      return r.rows || []
+    },
+  }
+}
+
+function exec(sql) {
+  if (/^\s*PRAGMA/i.test(sql)) return
+  query(sql, [])
+}
+
+export const db = { prepare, exec }
+
+const DEF = "to_char(now(),'YYYY-MM-DD HH24:MI:SS')"
 
 export function initDb() {
-  db.exec(`
+  exec(`
   CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     nickname TEXT,
@@ -24,26 +102,27 @@ export function initDb() {
     exam_date TEXT,
     accent TEXT DEFAULT 'standard',
     onboarded INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now'))
+    role TEXT DEFAULT 'user',
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS email_codes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     email TEXT NOT NULL,
     code TEXT NOT NULL,
-    purpose TEXT NOT NULL DEFAULT 'register',
-    expires_at INTEGER NOT NULL,
+    purpose TEXT DEFAULT 'register',
+    expires_at BIGINT NOT NULL,
     used INTEGER DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at BIGINT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS refresh_tokens (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     token_hash TEXT NOT NULL,
-    expires_at INTEGER NOT NULL,
+    expires_at BIGINT NOT NULL,
     revoked INTEGER DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at BIGINT NOT NULL
   );
 
   CREATE TABLE IF NOT EXISTS words (
@@ -67,7 +146,7 @@ export function initDb() {
   CREATE INDEX IF NOT EXISTS idx_words_word ON words(word);
 
   CREATE TABLE IF NOT EXISTS user_word_progress (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     word_id TEXT NOT NULL,
     status TEXT DEFAULT 'new',
@@ -78,23 +157,23 @@ export function initDb() {
     last_reviewed_at TEXT,
     correct_count INTEGER DEFAULT 0,
     wrong_count INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now')),
+    created_at TEXT DEFAULT ${DEF},
     UNIQUE(user_id, word_id)
   );
   CREATE INDEX IF NOT EXISTS idx_uwp_user_due ON user_word_progress(user_id, due_at);
 
   CREATE TABLE IF NOT EXISTS review_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     word_id TEXT NOT NULL,
     rating INTEGER,
     prev_interval REAL,
     new_interval REAL,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS daily_stats (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     date TEXT NOT NULL,
     minutes INTEGER DEFAULT 0,
@@ -115,7 +194,7 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS writing_submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     prompt_id TEXT,
     prompt_text TEXT,
@@ -125,11 +204,11 @@ export function initDb() {
     level TEXT,
     labels_json TEXT,
     source TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS sentence_submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     word_id TEXT,
     word TEXT,
@@ -139,15 +218,15 @@ export function initDb() {
     score REAL,
     feedback_json TEXT,
     source TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS coach_messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     role TEXT NOT NULL,
     content TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS listening_items (
@@ -161,21 +240,21 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS user_plans (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     content_json TEXT NOT NULL,
     source TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS speaking_sessions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     scenario TEXT,
     messages_json TEXT,
     feedback_json TEXT,
     source TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS user_points (
@@ -185,20 +264,20 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS point_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     action TEXT,
     points INTEGER,
     note TEXT,
     date TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS checkins (
     user_id INTEGER NOT NULL,
     date TEXT NOT NULL,
     streak INTEGER DEFAULT 1,
-    created_at TEXT DEFAULT (datetime('now')),
+    created_at TEXT DEFAULT ${DEF},
     PRIMARY KEY(user_id, date)
   );
 
@@ -210,11 +289,11 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS redeem_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     item_id TEXT,
     cost INTEGER,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS user_bonus (
@@ -233,14 +312,14 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS site_content (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     slot TEXT DEFAULT 'announcement',
     title TEXT,
     content TEXT,
     link TEXT,
     sort INTEGER DEFAULT 0,
     active INTEGER DEFAULT 1,
-    updated_at TEXT DEFAULT (datetime('now'))
+    updated_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS user_profile (
@@ -255,13 +334,13 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS assessment_sessions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     exam TEXT,
     questions_json TEXT,
     submitted INTEGER DEFAULT 0,
     result_json TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
 
   CREATE TABLE IF NOT EXISTS mock_papers (
@@ -273,6 +352,7 @@ export function initDb() {
     intro TEXT,
     writing_prompt TEXT,
     writing_reference TEXT,
+    reading_passage TEXT,
     total_points REAL DEFAULT 100
   );
 
@@ -290,7 +370,7 @@ export function initDb() {
   );
 
   CREATE TABLE IF NOT EXISTS mock_attempts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL,
     paper_id TEXT,
     answers_json TEXT,
@@ -300,14 +380,15 @@ export function initDb() {
     section_json TEXT,
     band TEXT,
     weak_json TEXT,
-    created_at TEXT DEFAULT (datetime('now'))
+    created_at TEXT DEFAULT ${DEF}
   );
   `)
 
-  // 轻量迁移：为旧库补齐后加的列
+  // 轻量迁移：为旧库补齐后加的列（PG information_schema）
   const ensureColumn = (table, col, type) => {
-    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
-    if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`)
+    const rows = db.prepare("SELECT column_name FROM information_schema.columns WHERE table_name = ?").all(table)
+    const cols = rows.map((r) => r.column_name)
+    if (cols.length && !cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`)
   }
   ensureColumn('sentence_submissions', 'source', 'TEXT')
   ensureColumn('users', 'role', "TEXT DEFAULT 'user'")
@@ -316,13 +397,8 @@ export function initDb() {
   return db
 }
 
-/** 首次启动若词库为空则自动灌数据 */
 export function wordsCount() {
-  try {
-    return db.prepare('SELECT COUNT(*) c FROM words').get().c
-  } catch {
-    return 0
-  }
+  try { return Number(db.prepare('SELECT COUNT(*) c FROM words').get().c) } catch { return 0 }
 }
 
 export function getWordById(id) {

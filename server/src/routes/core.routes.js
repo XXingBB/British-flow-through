@@ -62,7 +62,7 @@ router.get('/vocab/list', (req, res) => {
   if (q) { where.push('(word LIKE ? OR meaning LIKE ?)'); args.push(`%${q}%`, `%${q}%`) }
   const wsql = where.length ? 'WHERE ' + where.join(' AND ') : ''
   const total = db.prepare(`SELECT COUNT(*) c FROM words ${wsql}`).get(...args).c
-  const rows = db.prepare(`SELECT * FROM words ${wsql} ORDER BY COALESCE(freq,0) DESC, rowid LIMIT ? OFFSET ?`).all(...args, limit, offset)
+  const rows = db.prepare(`SELECT * FROM words ${wsql} ORDER BY COALESCE(freq,0) DESC, id LIMIT ? OFFSET ?`).all(...args, limit, offset)
   res.json({ total, items: rows.map(mapWord) })
 })
 
@@ -96,7 +96,7 @@ router.get('/vocab/due', (req, res) => {
       SELECT w.* FROM words w
       WHERE w.exam = ? AND w.kind = ?
         AND w.id NOT IN (SELECT word_id FROM user_word_progress WHERE user_id = ?)
-      ORDER BY COALESCE(w.freq,0) DESC, w.rowid LIMIT ?`).all(exam, kind, req.user.id, remain)
+      ORDER BY COALESCE(w.freq,0) DESC, w.id LIMIT ?`).all(exam, kind, req.user.id, remain)
   }
   const items = [...due.map((w) => ({ ...mapWord(w), isReview: true, due: w.due_at, status: w.status })),
     ...fresh.map((w) => ({ ...mapWord(w), isReview: false, status: 'new' }))]

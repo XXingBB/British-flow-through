@@ -150,7 +150,7 @@ export function seedListening() {
   initDb()
   const n = db.prepare('SELECT COUNT(*) c FROM listening_items').get().c
   if (n > 0) return { skipped: true, count: n }
-  const stmt = db.prepare('INSERT OR REPLACE INTO listening_items (id, exam, title, en, zh, ord) VALUES (?,?,?,?,?,?)')
+  const stmt = db.prepare('INSERT INTO listening_items (id, exam, title, en, zh, ord) VALUES (?,?,?,?,?,?)')
   LISTENING.forEach((r, i) => stmt.run(r[0], r[1], r[2], r[3], r[4], i))
   return { count: LISTENING.length }
 }
@@ -160,7 +160,7 @@ export function seedWords({ force = false } = {}) {
   if (!force && wordsCount() > 0) return { skipped: true, count: wordsCount() }
   const rows = buildWords()
   if (force) db.exec('DELETE FROM words')
-  const stmt = db.prepare(`INSERT OR REPLACE INTO words
+  const stmt = db.prepare(`INSERT INTO words
     (id, word, phonetic, pos, meaning, exam, kind, difficulty, freq, sets, exam_hits, type, source_table, related, tags)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
   db.exec('BEGIN')
@@ -181,7 +181,7 @@ export function seedPrompts() {
   initDb()
   const n = db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c
   if (n > 0) return { skipped: true, count: n }
-  const stmt = db.prepare('INSERT OR REPLACE INTO writing_prompts (id, exam, level, chinese, reference, hint) VALUES (?,?,?,?,?,?)')
+  const stmt = db.prepare('INSERT INTO writing_prompts (id, exam, level, chinese, reference, hint) VALUES (?,?,?,?,?,?)')
   for (const p of PROMPTS) stmt.run(p.id, p.exam, p.level, p.chinese, p.reference, p.hint)
   return { count: PROMPTS.length }
 }

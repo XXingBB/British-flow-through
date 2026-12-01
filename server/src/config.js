@@ -15,6 +15,7 @@ export const config = {
   port: Number(env.PORT || 4000),
   adminPort: Number(env.ADMIN_PORT || 4100),
   host: env.HOST || '127.0.0.1',
+  databaseUrl: env.DATABASE_URL || 'postgres://bft:bft2026@127.0.0.1:5433/bft',
   webOrigin: env.WEB_ORIGIN || 'http://localhost:5173',
   dbPath: path.join(ROOT, 'data', 'app.db'),
   devShowCode: String(env.DEV_SHOW_CODE ?? 'true') !== 'false',

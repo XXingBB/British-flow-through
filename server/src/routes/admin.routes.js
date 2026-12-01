@@ -95,7 +95,7 @@ router.get('/words', (req, res) => {
   if (exam) { where.push('exam = ?'); args.push(exam) }
   const wsql = where.length ? 'WHERE ' + where.join(' AND ') : ''
   const total = db.prepare(`SELECT COUNT(*) c FROM words ${wsql}`).get(...args).c
-  const items = db.prepare(`SELECT id, word, phonetic, pos, meaning, exam, kind, difficulty, freq, tags FROM words ${wsql} ORDER BY rowid DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
+  const items = db.prepare(`SELECT id, word, phonetic, pos, meaning, exam, kind, difficulty, freq, tags FROM words ${wsql} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
   res.json({ total, items })
 })
 
@@ -141,8 +141,8 @@ router.post('/words/import', (req, res) => {
   const { exam = 'cet4', text = '' } = req.body || {}
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
   if (!lines.length) return res.status(400).json({ error: '没有可导入的内容' })
-  const stmt = db.prepare(`INSERT OR IGNORE INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table)
-    VALUES (?,?,?,?,?,?,?,?,?,'admin-import')`)
+  const stmt = db.prepare(`INSERT INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table)
+    VALUES (?,?,?,?,?,?,?,?,?,'admin-import') ON CONFLICT (id) DO NOTHING`)
   let ok = 0
   db.exec('BEGIN')
   try {
@@ -175,7 +175,7 @@ router.put('/site/:id', (req, res) => {
   const b = req.body || {}
   const cur = db.prepare('SELECT * FROM site_content WHERE id=?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: '内容不存在' })
-  db.prepare("UPDATE site_content SET slot=?, title=?, content=?, link=?, sort=?, active=?, updated_at=datetime('now') WHERE id=?")
+  db.prepare("UPDATE site_content SET slot=?, title=?, content=?, link=?, sort=?, active=?, updated_at=to_char(now(),'YYYY-MM-DD HH24:MI:SS') WHERE id=?")
     .run(b.slot ?? cur.slot, b.title ?? cur.title, b.content ?? cur.content, b.link ?? cur.link,
       b.sort ?? cur.sort, b.active ?? cur.active, req.params.id)
   res.json({ ok: true })

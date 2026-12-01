@@ -35,11 +35,11 @@
 ## 🧱 技术栈
 
 - **前端**：React 18 + Vite 5 + TypeScript + TailwindCSS 3 + React Router 6 + PWA（自建 Service Worker）
-- **后端**：Node.js（Express 4，ESM）+ **Node 内置 `node:sqlite`**（零原生依赖）
+- **后端**：Node.js（Express 4，ESM）+ **PostgreSQL 15**（`pg` / node-postgres，同步门面封装，业务代码零改动）
 - **鉴权**：JWT Access Token + **HttpOnly Refresh Token 轮换**（DB 版本化，对应 Redis 轮换的轻量落地）
 - **邮件**：Nodemailer + QQ 邮箱 SMTP（SSL 465）
 - **AI**：DeepSeek（OpenAI 兼容接口），可插拔 `provider` 抽象 + **规则兜底**（无 Key 也能跑）
-- **数据**：Python（pypdf + pdfplumber）把 6 份 PDF 词表抽取为 JSON，再由 Node 灌入 SQLite
+- **数据**：Python（pypdf + pdfplumber）把 6 份 PDF 词表抽取为 JSON，再由 Node 灌入 **PostgreSQL**
 
 > 为什么不是 Next.js + FastAPI + PostgreSQL + Redis？
 > 参考项目 FreeLingo 的 **架构思想**（monorepo 分层、JWT+Refresh 轮换、SMTP 邮件验证、LLM 抽象、SM-2）已完整照搬；但由于本机为纯 Windows、无 Docker/PG/Redis，改用 **Node + SQLite** 落地，做到 `一键启动、零外部依赖`。规模化时可平滑迁移 PG/Redis（接口与分层已解耦）。
@@ -82,7 +82,14 @@ British-flow-through/
 
 ## 🚀 快速开始
 
-**前置**：Node.js 20+（推荐 22/24）。本机若未装 Node，`start.ps1` 会自动回退到内置运行时。
+**前置**：Node.js 20+（推荐 22/24）；**PostgreSQL 15**（可用 Docker 一键起）。本机若未装 Node，`start.ps1` 会自动回退到内置运行时。
+
+```powershell
+# 0. 启动本地 PostgreSQL（Docker，端口 5433）
+docker run -d --name bft-postgres -e POSTGRES_USER=bft -e POSTGRES_PASSWORD=bft2026 -e POSTGRES_DB=bft -p 5433:5432 postgres:15-alpine
+# 首次：迁移/初始化数据（建表 + 从 data/app.db 迁移；或直接运行 seed 灌词库）
+node server/src/migrate_pg.mjs data/app.db
+```
 
 ```powershell
 # 方式一：一键启动（Windows）
@@ -148,6 +155,7 @@ DEEPSEEK_API_KEY=sk-你的DeepSeek密钥
 | 后台管理平台 | **https://eng.ynova.xyz/admin**（后端独立进程 :4100，经 Nginx `/admin` 反代） |
 | 服务器 | `38.76.187.24`（Ubuntu 20.04，SSH 端口 19464） |
 | 运行时 | 便携版 **Node 24** `/opt/bft/node`（系统 Node20 无 `node:sqlite`，故自带） |
+| 数据库 | **PostgreSQL 15**（复用服务器 `geowiki-postgres` 容器内的独立库 `bft`，端口 127.0.0.1:5432） |
 | 应用目录 | `/opt/bft/app`；数据 `/opt/bft/app/data/app.db` |
 | 进程管理 | systemd：`bft-api`（127.0.0.1:4000）、`bft-admin`（127.0.0.1:4100），`Restart=always` |
 | 反向代理 | 宝塔 Nginx vhost：`/www/server/panel/vhost/nginx/eng.ynova.xyz.conf`（80→443，`/admin`→4100，其余→4000） |
