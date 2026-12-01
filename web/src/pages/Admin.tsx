@@ -4,6 +4,15 @@ import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, StatCard, toast, BrandMark } from '../components/ui'
 
+const TEMPLATE_CSV = `word,meaning,phonetic,pos,exam,difficulty,tags
+zeal,热情；热忱,/ziːl/,n.,cet6,中等,"核心,高频"
+quaint,古怪的；古色古香的,/kweɪnt/,adj.,cet6,困难,阅读
+venerate,尊敬；崇拜,,v.,cet6,困难,阅读`
+const TEMPLATE_JSON = JSON.stringify([
+  { word: 'ephemeral', meaning: '短暂的；转瞬即逝的', phonetic: '/ɪˈfemərəl/', pos: 'adj.', exam: 'kaoyan', difficulty: '困难', tags: ['阅读', '高频'] },
+  { word: 'lucid', meaning: '清晰的；明白易懂的', phonetic: '/ˈluːsɪd/', pos: 'adj.', exam: 'kaoyan', difficulty: '中等', tags: ['写作'] },
+], null, 2)
+
 const TABS = [
   { key: 'overview', label: '运营总览', icon: 'chart' },
   { key: 'words', label: '数据集管理', icon: 'book' },
@@ -52,6 +61,7 @@ export default function Admin() {
   const [dsBusy, setDsBusy] = useState(false)
   const [previewDs, setPreviewDs] = useState<any>(null)
   const [previewWords, setPreviewWords] = useState<any[]>([])
+  const [showTpl, setShowTpl] = useState(false)
   // site
   const [site, setSite] = useState<any[]>([])
   const [editSite, setEditSite] = useState<any>(null)
@@ -94,6 +104,17 @@ export default function Admin() {
   async function doImport() {
     if (!importText.trim()) return toast('请粘贴内容', 'err')
     try { const d = await api.post('/admin/words/import', { exam: wordExam || 'cet4', text: importText }); toast(`已导入 ${d.imported} 条`); setImportText(''); setShowImport(false); loadWords(); loadOverview() } catch (e: any) { toast(e.message, 'err') }
+  }
+
+  function downloadTemplate(kind: 'csv' | 'json') {
+    const content = kind === 'json' ? TEMPLATE_JSON : TEMPLATE_CSV
+    const body = kind === 'csv' ? '\uFEFF' + content : content
+    const blob = new Blob([body], { type: kind === 'csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = kind === 'csv' ? 'words_template.csv' : 'words_template.json'
+    a.click()
+    URL.revokeObjectURL(a.href)
   }
 
   async function loadDatasets() { try { const d = await api.get('/admin/datasets'); setDatasets(d.items) } catch (e: any) { toast(e.message, 'err') } }
@@ -211,6 +232,18 @@ export default function Admin() {
             <div className="card p-5">
               <div className="section-title mb-1">上传数据集（JSON / CSV）</div>
               <p className="text-xs text-slate-400 mb-3">结构化文件批量导入。CSV 需含表头（word, meaning, phonetic, pos, exam, difficulty, tags）；JSON 为对象数组或 {"{ words: [...] }"}。</p>
+              <div className="flex items-center gap-2 flex-wrap text-xs mb-3">
+                <span className="text-slate-400">模板下载：</span>
+                <button onClick={() => downloadTemplate('csv')} className="chip bg-brand-50 text-brand-600">CSV 模板</button>
+                <button onClick={() => downloadTemplate('json')} className="chip bg-brand-50 text-brand-600">JSON 模板</button>
+                <button onClick={() => setShowTpl((v) => !v)} className="chip bg-slate-100 text-slate-500">{showTpl ? '收起示例' : '查看示例'}</button>
+              </div>
+              {showTpl && (
+                <div className="mb-3 grid md:grid-cols-2 gap-3">
+                  <div><div className="text-xs font-semibold text-slate-500 mb-1">CSV 模板示例</div><pre className="text-[11px] bg-slate-50 rounded-lg p-2.5 overflow-auto whitespace-pre">{TEMPLATE_CSV}</pre></div>
+                  <div><div className="text-xs font-semibold text-slate-500 mb-1">JSON 模板示例</div><pre className="text-[11px] bg-slate-50 rounded-lg p-2.5 overflow-auto whitespace-pre">{TEMPLATE_JSON}</pre></div>
+                </div>
+              )}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div><label className="label">数据集名称</label><input className="input" value={dsName} onChange={(e) => setDsName(e.target.value)} placeholder="如：考研核心词汇 2026" /></div>
                 <div><label className="label">考试</label><select className="input" value={dsExam} onChange={(e) => setDsExam(e.target.value)}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>

@@ -177,6 +177,7 @@ function normRecord(obj, defExam) {
 }
 
 function parseCsv(text) {
+  text = String(text).replace(/^\uFEFF/, '')
   const rows = []; let row = []; let cur = ''; let inQ = false
   const push = () => { row.push(cur); cur = '' }
   for (let i = 0; i < text.length; i++) {
@@ -203,7 +204,7 @@ function csvRecords(text, defExam) {
   return out
 }
 function jsonRecords(text, defExam) {
-  const d = JSON.parse(text)
+  const d = JSON.parse(String(text).replace(/^\uFEFF/, ''))
   const arr = Array.isArray(d) ? d : (Array.isArray(d.words) ? d.words : (Array.isArray(d.data) ? d.data : []))
   return arr.map((x) => normRecord(x, defExam))
 }
