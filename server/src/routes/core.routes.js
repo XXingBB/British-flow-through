@@ -785,4 +785,50 @@ router.get('/words/:id', (req, res) => {
   })
 })
 
+// ================= 学习社区 / 小组 / 排行榜 =================
+router.get('/community/feed', (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 50)
+  const rows = db.prepare('SELECT p.*, u.nickname, u.email FROM community_posts p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC LIMIT ?').all(limit)
+  const liked = new Set(db.prepare('SELECT post_id FROM post_likes WHERE user_id=?').all(req.user.id).map((r) => r.post_id))
+  res.json({ items: rows.map((r) => ({ id: r.id, userId: r.user_id, nickname: r.nickname || String(r.email).split('@')[0], content: r.content, likes: r.likes, liked: liked.has(r.id), mine: r.user_id === req.user.id, createdAt: r.created_at })) })
+})
+router.post('/community/posts', (req, res) => {
+  const content = String(req.body?.content || '').trim().slice(0, 500)
+  if (content.length < 2) return res.status(400).json({ error: '内容太短' })
+  const info = db.prepare('INSERT INTO community_posts (user_id, content) VALUES (?,?)').run(req.user.id, content)
+  RW.addPoints(req.user.id, { action: 'community', points: 5, maxTimesPerDay: 3, note: '社区发帖' })
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+router.post('/community/posts/:id/like', (req, res) => {
+  const pid = Number(req.params.id)
+  const exists = db.prepare('SELECT 1 x FROM post_likes WHERE post_id=? AND user_id=?').get(pid, req.user.id)
+  if (exists) { db.prepare('DELETE FROM post_likes WHERE post_id=? AND user_id=?').run(pid, req.user.id); db.prepare('UPDATE community_posts SET likes=GREATEST(likes-1,0) WHERE id=?').run(pid); return res.json({ liked: false }) }
+  db.prepare('INSERT INTO post_likes (post_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING').run(pid, req.user.id)
+  db.prepare('UPDATE community_posts SET likes=likes+1 WHERE id=?').run(pid)
+  res.json({ liked: true })
+})
+router.delete('/community/posts/:id', (req, res) => {
+  db.prepare('DELETE FROM community_posts WHERE id=? AND user_id=?').run(req.params.id, req.user.id)
+  res.json({ ok: true })
+})
+router.get('/community/groups', (req, res) => {
+  const rows = db.prepare('SELECT g.*, (SELECT COUNT(*) FROM group_members m WHERE m.group_id=g.id) members, (SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.user_id=?) joined FROM study_groups g ORDER BY g.sort').all(req.user.id)
+  res.json({ items: rows.map((r) => ({ id: r.id, name: r.name, goal: r.goal, members: Number(r.members), joined: !!r.joined })) })
+})
+router.post('/community/groups/:id/join', (req, res) => {
+  const gid = req.params.id
+  const ex = db.prepare('SELECT 1 x FROM group_members WHERE group_id=? AND user_id=?').get(gid, req.user.id)
+  if (ex) { db.prepare('DELETE FROM group_members WHERE group_id=? AND user_id=?').run(gid, req.user.id); return res.json({ joined: false }) }
+  db.prepare('INSERT INTO group_members (group_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING').run(gid, req.user.id)
+  res.json({ joined: true })
+})
+router.get('/community/leaderboard', (req, res) => {
+  const since = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)
+  const rows = db.prepare(`SELECT u.id, u.nickname, u.email, COALESCE(SUM(d.minutes),0) minutes, COUNT(DISTINCT d.date) days
+    FROM users u LEFT JOIN daily_stats d ON d.user_id=u.id AND d.date >= ?
+    GROUP BY u.id, u.nickname, u.email ORDER BY minutes DESC, days DESC LIMIT 20`).all(since)
+  const items = rows.map((r, i) => ({ rank: i + 1, userId: r.id, nickname: r.nickname || String(r.email).split('@')[0], minutes: Number(r.minutes), days: Number(r.days), me: r.id === req.user.id }))
+  res.json({ items, myRank: items.find((x) => x.me)?.rank || null, days: 7 })
+})
+
 export default router

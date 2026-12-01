@@ -208,7 +208,8 @@ export function ensureSeed() {
   const e2c = seedE2C()
   const wm = seedWordMeta()
   const kb = seedKb()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb }
+  const grp = seedGroups()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp }
 }
 
 const E2C_PROMPTS = [
@@ -414,4 +415,18 @@ export function seedKb() {
     ON CONFLICT (id) DO UPDATE SET category=EXCLUDED.category, question=EXCLUDED.question, answer=EXCLUDED.answer, keywords=EXCLUDED.keywords, sort=EXCLUDED.sort`)
   KB_SEED.forEach((k, i) => stmt.run(k.id, k.category, k.question, k.answer, k.keywords, i))
   return { count: KB_SEED.length }
+}
+
+const GROUP_SEED = [
+  { id: 'grp-cet', name: '四六级冲刺小组', goal: '每天 30 分钟，425+ 一起上岸', sort: 1 },
+  { id: 'grp-kaoyan', name: '考研英语小组', goal: '长难句 + 翻译 + 写作，冲刺 75+', sort: 2 },
+  { id: 'grp-abroad', name: '托福雅思留学组', goal: '口语写作双练，90+ / 6.5+', sort: 3 },
+]
+
+export function seedGroups() {
+  initDb()
+  const stmt = db.prepare(`INSERT INTO study_groups (id, name, goal, sort) VALUES (?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, goal=EXCLUDED.goal, sort=EXCLUDED.sort`)
+  GROUP_SEED.forEach((g) => stmt.run(g.id, g.name, g.goal, g.sort))
+  return { count: GROUP_SEED.length }
 }

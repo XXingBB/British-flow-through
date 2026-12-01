@@ -27,6 +27,7 @@ export default function Listening() {
   const [transcript, setTranscript] = useState('')
   const [result, setResult] = useState<any>(null)
   const recRef = useRef<any>(null)
+  const startRef = useRef(0)
 
   useEffect(() => {
     setLoading(true)
@@ -69,23 +70,34 @@ export default function Listening() {
     r.onerror = () => { setRecog(false); toast('识别失败，请重试', 'err') }
     r.onend = () => {
       setRecog(false)
-      if (finalText) scoreIt(finalText)
+      if (finalText) scoreIt(finalText, (Date.now() - startRef.current) / 1000)
     }
     recRef.current = r
+    startRef.current = Date.now()
     setTranscript(''); setResult(null); setRecog(true)
     r.start()
   }
 
-  function scoreIt(trans: string) {
+  function scoreIt(trans: string, dur = 0) {
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean)
     const target = norm(cur.en)
     const said = norm(trans)
-    const saidSet = new Set(said)
-    const matched = target.filter((w) => saidSet.has(w)).length
-    const recall = target.length ? matched / target.length : 0
-    const score = Math.round(recall * 100)
-    const missing = target.filter((w) => !saidSet.has(w))
-    setResult({ score, matched, total: target.length, missing: missing.slice(0, 8) })
+    const n = target.length, m = said.length
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) dp[i][j] = target[i - 1] === said[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1])
+    const ok = new Array(n).fill(false)
+    let i = n, j = m
+    while (i > 0 && j > 0) {
+      if (target[i - 1] === said[j - 1]) { ok[i - 1] = true; i--; j-- }
+      else if (dp[i - 1][j] >= dp[i][j - 1]) i--
+      else j--
+    }
+    const matched = ok.filter(Boolean).length
+    const accuracy = n ? matched / n : 0
+    const extra = Math.max(0, m - matched)
+    const wpm = dur > 0 ? Math.round((m / dur) * 60) : 0
+    const score = Math.max(0, Math.min(100, Math.round(accuracy * 100 - Math.min(25, extra * 6))))
+    setResult({ score, matched, total: n, accuracy: Math.round(accuracy * 100), fluency: wpm, extra, words: target.map((w, k) => ({ w, ok: ok[k] })) })
   }
 
   return (
@@ -157,9 +169,13 @@ export default function Listening() {
                         <div className="mt-3">
                           <div className="flex items-center gap-3">
                             <div className={`w-14 h-14 rounded-2xl grid place-items-center font-extrabold ${result.score >= 80 ? 'bg-emerald-50 text-emerald-600' : result.score >= 60 ? 'bg-brand-50 text-brand-600' : 'bg-amber-50 text-amber-600'}`}>{result.score}</div>
-                            <div className="text-sm text-slate-500">目标词命中 <b className="text-slate-800">{result.matched}/{result.total}</b><br /><span className="text-xs text-slate-400">按词匹配的跟读相似度（仅供参考）</span></div>
+                            <div className="text-sm text-slate-500">准确度 <b className="text-slate-800">{result.accuracy}%</b> · 命中 {result.matched}/{result.total}<br /><span className="text-xs text-slate-400">语速 {result.fluency} WPM · 多余词 {result.extra}</span></div>
                           </div>
-                          {result.missing?.length > 0 && <div className="mt-2 text-xs text-rose-500">没听清/漏读：{result.missing.join('、')}</div>}
+                          {result.words?.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {result.words.map((w: any, k: number) => <span key={k} className={`text-sm px-1.5 py-0.5 rounded ${w.ok ? 'text-emerald-600 bg-emerald-50' : 'text-rose-500 bg-rose-50 line-through'}`}>{w.w}</span>)}
+                            </div>
+                          )}
                           <button onClick={() => speak(cur.en)} className="btn-ghost w-full mt-3 !py-2">再听一遍原句</button>
                         </div>
                       )}

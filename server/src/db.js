@@ -478,6 +478,35 @@ export function initDb() {
     keywords TEXT,
     sort INTEGER DEFAULT 0
   );
+
+  CREATE TABLE IF NOT EXISTS community_posts (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    likes INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT ${DEF}
+  );
+
+  CREATE TABLE IF NOT EXISTS post_likes (
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(post_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS study_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    goal TEXT,
+    sort INTEGER DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    joined_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(group_id, user_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

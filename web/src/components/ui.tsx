@@ -27,6 +27,7 @@ export function Icon({ name, className = 'w-5 h-5' }: { name: string; className?
     menu: <><P d="M4 6h16" /><P d="M4 12h16" /><P d="M4 18h16" /></>,
     chevron: <P d="M9 6l6 6-6 6" />,
     layers: <><P d="M12 3 3 8l9 5 9-5-9-5Z" /><P d="M3 13l9 5 9-5" /></>,
+  users: <><P d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><P d="M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" /><P d="M22 21v-2a4 4 0 0 0-3-3.87" /><P d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><P d="m3 7 9 6 9-6" /></>,
     lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><P d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
     ear: <><P d="M6 8a6 6 0 1 1 12 0c0 3-2 4-2 6a4 4 0 0 1-8 0" /><P d="M9 8a3 3 0 0 1 6 0" /></>,
