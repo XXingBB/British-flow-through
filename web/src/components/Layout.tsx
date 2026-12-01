@@ -5,6 +5,7 @@ import { api, EXAM_LABEL } from '../api'
 import { Icon, BrandMark } from './ui'
 import CoachDrawer from './CoachDrawer'
 import UpgradeModal from './UpgradeModal'
+import NotificationBell from './NotificationBell'
 
 const NAV = [
   { to: '/home', label: '首页', icon: 'home' },
@@ -65,7 +66,7 @@ export default function Layout() {
     <div className="min-h-full bg-gradient-to-b from-slate-50 to-brand-50/30">
       {/* 桌面侧边栏 */}
       <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col bg-white border-r border-slate-100 z-30">
-        <div className="px-5 h-16 flex items-center"><Logo /></div>
+        <div className="px-5 h-16 flex items-center justify-between"><Logo /><NotificationBell /></div>
         <nav className="px-3 mt-2 space-y-1 flex-1 overflow-y-auto">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/home'}
@@ -92,6 +93,7 @@ export default function Layout() {
           <Logo compact />
           <div className="flex items-center gap-2">
             <span className="chip bg-orange-50 text-orange-500"><Icon name="flame" className="w-3.5 h-3.5" />坚持</span>
+            <NotificationBell />
             <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center text-sm font-bold">{(user?.nickname || 'U').slice(0, 1).toUpperCase()}</div>
           </div>
         </div>

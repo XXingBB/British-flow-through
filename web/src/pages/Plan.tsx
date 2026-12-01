@@ -10,6 +10,7 @@ const TYPE_META: Record<string, { icon: string; label: string; cls: string; to: 
   writing: { icon: 'pen', label: '写作', cls: 'bg-emerald-50 text-emerald-600', to: '/writing' },
   listening: { icon: 'ear', label: '听力', cls: 'bg-amber-50 text-amber-600', to: '/listening' },
   speaking: { icon: 'bot', label: '口语', cls: 'bg-rose-50 text-rose-500', to: '/speaking' },
+  grammar: { icon: 'layers', label: '语法', cls: 'bg-indigo-50 text-indigo-600', to: '/grammar' },
 }
 const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
@@ -84,7 +85,7 @@ export default function Plan() {
                     {(d.tasks || []).map((t: any, i: number) => {
                       const meta = TYPE_META[t.type] || TYPE_META.vocab
                       return (
-                        <button key={i} onClick={() => nav(meta.to)} className="w-full flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-slate-100 p-2 text-left min-w-0">
+                        <button key={i} onClick={() => nav(t.to || meta.to)} className="w-full flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-slate-100 p-2 text-left min-w-0">
                           <span className={`w-7 h-7 shrink-0 rounded-lg grid place-items-center ${meta.cls}`}><Icon name={meta.icon} className="w-4 h-4" /></span>
                           <span className="text-[12.5px] text-slate-700 leading-tight flex-1 min-w-0">{t.title}</span>
                           <span className="text-[10px] text-slate-400 shrink-0">{t.minutes}′</span>

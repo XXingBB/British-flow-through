@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
-import { Icon, ProgressRing, Radar, StatCard, StatCard as _S, Spinner } from '../components/ui'
+import { Icon, ProgressRing, Radar, StatCard, StatCard as _S, Spinner, toast } from '../components/ui'
 
 interface Overview {
   learned: number; totalWords: number; dueToday: number; streak: number
@@ -27,6 +27,11 @@ export default function Dashboard() {
     api.get('/profile/summary').then((d) => { setAssessed(d.assessed); setPred(d.predict) }).catch(() => {})
     api.get('/recommend').then(setRec).catch(() => {})
   }, [])
+
+  async function applyRec() {
+    if (!rec?.items?.length) return
+    try { const r = await api.post('/plan/apply-recommend', { items: rec.items }); toast('已加入学习计划，共 ' + r.added + ' 项'); nav('/plan') } catch (e: any) { toast(e.message, 'err') }
+  }
 
   const today = ov?.last14?.[ov.last14.length - 1]
   const dayGoal = 30
@@ -144,6 +149,9 @@ export default function Dashboard() {
                     </Link>
                   )
                 })}
+              </div>
+              <div className="mt-3 flex justify-end">
+                <button onClick={applyRec} className="btn-primary !py-2">一键加入学习计划</button>
               </div>
             </div>
           )}

@@ -5,6 +5,7 @@ import config from './config.js'
 import { db, initDb, wordsCount } from './db.js'
 import { buildVocabQuestions } from './exam.js'
 import { GRAMMAR } from './grammar_seed.js'
+import { GRAMMAR_QUESTIONS } from './grammar_questions_seed.js'
 
 const VOCAB_DIR = path.join(config.root, 'data', 'vocab')
 
@@ -209,7 +210,12 @@ export function seedGrammar() {
   db.exec('DELETE FROM grammar_edges')
   const ie = db.prepare('INSERT INTO grammar_edges (child_id, parent_id, relation) VALUES (?,?,?)')
   GRAMMAR.forEach((g) => (g.prereq || []).forEach((p) => ie.run(g.id, p, 'prereq')))
-  return { nodes: GRAMMAR.length }
+  // 专项练习题
+  const iq = db.prepare(`INSERT INTO grammar_questions (id, node_id, stem, options_json, answer, analysis, level)
+    VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET node_id=EXCLUDED.node_id, stem=EXCLUDED.stem, options_json=EXCLUDED.options_json, answer=EXCLUDED.answer, analysis=EXCLUDED.analysis, level=EXCLUDED.level`)
+  GRAMMAR_QUESTIONS.forEach((q) => iq.run(q.id, q.node, q.stem, JSON.stringify(q.options), q.answer, q.analysis, q.level || ''))
+  return { nodes: GRAMMAR.length, questions: GRAMMAR_QUESTIONS.length }
 }
 
 // ---- 模考题库（原创阅读素材，规避真题版权） ----

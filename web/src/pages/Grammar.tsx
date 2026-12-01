@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
-import { Icon, Spinner } from '../components/ui'
+import { Icon, Spinner, toast } from '../components/ui'
 
 export default function Grammar() {
   const params = useParams()
@@ -9,6 +9,8 @@ export default function Grammar() {
   const [sel, setSel] = useState<any>(null)
   const [detail, setDetail] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [ans, setAns] = useState<Record<string, number>>({})
+  const [qres, setQres] = useState<any>(null)
 
   useEffect(() => {
     api.get('/grammar/graph').then((d) => {
@@ -19,8 +21,12 @@ export default function Grammar() {
   }, [params.id])
 
   async function loadDetail(id: string) {
-    setSel(id)
+    setSel(id); setAns({}); setQres(null)
     try { setDetail(await api.get('/grammar/' + id)) } catch {}
+  }
+  async function submitQuiz() {
+    if (!detail?.node) return
+    try { const d = await api.post(`/grammar/${detail.node.id}/submit`, { answers: ans }); setQres(d.result); if (d.result.correct < d.result.total) toast('错题已加入错题本') } catch (e: any) { toast(e.message, 'err') }
   }
 
   const byCat = useMemo(() => {
@@ -79,6 +85,39 @@ export default function Grammar() {
                   <div className="flex flex-wrap gap-1.5">{detail.next?.length ? detail.next.map((p: any) => <button key={p.id} onClick={() => loadDetail(p.id)} className="chip bg-emerald-50 text-emerald-600">{p.name}</button>) : <span className="text-xs text-slate-400">无</span>}</div>
                 </div>
               </div>
+
+              {detail.questions?.length > 0 && (
+                <div className="mt-6 border-t border-slate-100 pt-5">
+                  <div className="section-title mb-3">专项练习（{detail.questions.length} 题）</div>
+                  {detail.questions.map((q: any, i: number) => {
+                    const rev = qres?.review?.find((x: any) => x.id === q.id)
+                    return (
+                      <div key={q.id} className="mb-4">
+                        <div className="text-sm text-slate-800 mb-2">{i + 1}. {q.stem}</div>
+                        <div className="grid sm:grid-cols-2 gap-2">
+                          {q.options.map((o: string, j: number) => {
+                            const chosen = ans[q.id] === j
+                            const isAns = qres && rev && rev.correctAnswer === o
+                            const isWrong = qres && chosen && rev && rev.correctAnswer !== o
+                            const cls = isAns ? 'border-emerald-300 bg-emerald-50' : isWrong ? 'border-rose-300 bg-rose-50' : chosen ? 'border-brand-400 bg-brand-50/50' : 'border-slate-100'
+                            return <button key={j} disabled={!!qres} onClick={() => setAns((a) => ({ ...a, [q.id]: j }))} className={`text-left border-2 rounded-lg p-2.5 text-sm ${cls}`}><span className="text-slate-400 mr-1">{String.fromCharCode(65 + j)}.</span>{o}</button>
+                          })}
+                        </div>
+                        {qres && rev && <div className="text-xs text-slate-500 mt-1">{rev.analysis}</div>}
+                      </div>
+                    )
+                  })}
+                  {!qres ? (
+                    <button onClick={submitQuiz} className="btn-primary">提交练习</button>
+                  ) : (
+                    <div className="flex items-center gap-3 text-sm">
+                      <span className={qres.correct === qres.total ? 'text-emerald-600' : 'text-brand-600'}>得分 {qres.correct}/{qres.total}（{qres.pct}%）</span>
+                      {qres.correct < qres.total && <span className="text-rose-500 text-xs">错题已加入错题本</span>}
+                      <button onClick={() => { setQres(null); setAns({}) }} className="btn-ghost !py-1.5 !px-3 text-xs">再练一次</button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : <div className="card p-8 text-center text-slate-400">选择左侧语法点查看</div>}
         </div>

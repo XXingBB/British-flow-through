@@ -419,6 +419,27 @@ export function initDb() {
     created_at TEXT DEFAULT ${DEF},
     UNIQUE(user_id, source, ref_id)
   );
+
+  CREATE TABLE IF NOT EXISTS grammar_questions (
+    id TEXT PRIMARY KEY,
+    node_id TEXT,
+    stem TEXT NOT NULL,
+    options_json TEXT,
+    answer INTEGER,
+    analysis TEXT,
+    level TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    type TEXT,
+    title TEXT,
+    content TEXT,
+    link TEXT,
+    read INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT ${DEF}
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

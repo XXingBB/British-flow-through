@@ -574,13 +574,32 @@ router.get('/grammar/:id', (req, res) => {
   if (!n) return res.status(404).json({ error: '语法点不存在' })
   const prereq = db.prepare('SELECT p.id, p.name FROM grammar_edges e JOIN grammar_nodes p ON p.id=e.parent_id WHERE e.child_id=?').all(n.id)
   const next = db.prepare('SELECT c.id, c.name FROM grammar_edges e JOIN grammar_nodes c ON c.id=e.child_id WHERE e.parent_id=?').all(n.id)
-  res.json({ node: { ...parseNode(n), content: n.content }, prereq, next })
+  const qs = db.prepare('SELECT * FROM grammar_questions WHERE node_id=? ORDER BY id').all(n.id)
+  res.json({
+    node: { ...parseNode(n), content: n.content }, prereq, next,
+    questions: qs.map((q) => ({ id: q.id, stem: q.stem, options: JSON.parse(q.options_json || '[]'), level: q.level })),
+  })
 })
+
+router.post('/grammar/:id/submit', wrap(async (req, res) => {
+  const node = db.prepare('SELECT * FROM grammar_nodes WHERE id=?').get(req.params.id)
+  if (!node) return res.status(404).json({ error: '语法点不存在' })
+  const qs = db.prepare('SELECT * FROM grammar_questions WHERE node_id=? ORDER BY id').all(node.id)
+  const answers = req.body?.answers || {}
+  let correct = 0; const review = []
+  for (const q of qs) {
+    const chosen = Number(answers[q.id]); const ok = chosen === q.answer
+    if (ok) correct++
+    else insertWrong(req.user.id, { source: 'grammar', refId: q.id, section: 'grammar', knowledgePoint: node.name, stem: q.stem, options: JSON.parse(q.options_json || '[]'), answerIdx: q.answer, chosenIdx: Number.isNaN(chosen) ? null : chosen, analysis: q.analysis })
+    review.push({ id: q.id, stem: q.stem, correct: ok, correctAnswer: JSON.parse(q.options_json || '[]')[q.answer], analysis: q.analysis })
+  }
+  res.json({ result: { nodeId: node.id, nodeName: node.name, total: qs.length, correct, pct: qs.length ? Math.round((correct / qs.length) * 100) : 0, review } })
+}))
 
 // ================= 错题本 =================
 const KP_OF = { vocab: '词汇辨析', reading: '阅读理解', writing: '写作', grammar: '语法' }
-function insertWrong(uid, { source, refId, section, stem, options, answerIdx, chosenIdx, analysis }) {
-  const kp = KP_OF[section] || '综合'
+function insertWrong(uid, { source, refId, section, stem, options, answerIdx, chosenIdx, analysis, knowledgePoint }) {
+  const kp = knowledgePoint || KP_OF[section] || '综合'
   db.prepare(`INSERT INTO wrong_questions (user_id, source, ref_id, section, knowledge_point, stem, options_json, answer_idx, chosen_idx, analysis)
     VALUES (?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT (user_id, source, ref_id) DO UPDATE SET chosen_idx=EXCLUDED.chosen_idx, resolved=0, retry_correct=0`)
@@ -626,7 +645,9 @@ router.get('/recommend', (req, res) => {
   const seen = new Set()
   const push = (it) => { const k = it.type + ':' + (it.id || it.to); if (!seen.has(k)) { seen.add(k); items.push(it) } }
   for (const g of groups) {
-    (GRAMMAR_MAP[g.kp] || []).forEach((id) => push({ type: 'grammar', id, name: nodeName(id), reason: `错题中「${g.kp}」较多（${g.c} 题）`, to: '/grammar/' + id }))
+    const byName = db.prepare('SELECT id, name FROM grammar_nodes WHERE name=?').get(g.kp)
+    if (byName) push({ type: 'grammar', id: byName.id, name: byName.name, reason: `错题集中在「${g.kp}」（${g.c} 题），建议专项复习`, to: '/grammar/' + byName.id })
+    else (GRAMMAR_MAP[g.kp] || []).forEach((id) => push({ type: 'grammar', id, name: nodeName(id), reason: `错题中「${g.kp}」较多（${g.c} 题）`, to: '/grammar/' + id }))
     if (g.kp === '词汇辨析') push({ type: 'vocab', name: '词汇复习', reason: '错题集中在词汇辨析，建议强化词义与搭配', to: '/vocab' })
     if (g.kp === '阅读理解') push({ type: 'mock', name: '阅读专项模考', reason: '阅读错题较多，建议限时训练', to: '/mock' })
     if (g.kp === '写作') push({ type: 'writing', name: '写作批改', reason: '写作相关错题，建议先写后对照', to: '/writing' })
@@ -640,6 +661,53 @@ router.get('/recommend', (req, res) => {
   }
   if (!items.length) push({ type: 'plan', name: '生成学习计划', reason: '先做能力测评/模考，获取个性化建议', to: '/plan' })
   res.json({ items: items.slice(0, 6), wrongGroups: groups, predict: pred })
+})
+
+// 推荐一键写入学习计划
+const PLAN_TASK_TYPE = { grammar: 'grammar', vocab: 'vocab', mock: 'sentence', writing: 'writing', plan: 'vocab' }
+router.post('/plan/apply-recommend', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : []
+  const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  const row = db.prepare('SELECT * FROM user_plans WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
+  let plan = row ? safeJson(row.content_json) : null
+  if (!plan || !Array.isArray(plan.days) || !plan.days.length) {
+    plan = { weekGoal: '强化薄弱项，稳中提升', focus: ['个性化推荐'], days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((d) => ({ day: d, focus: '推荐强化', tasks: [] })), tips: ['按推荐逐项完成，并及时重测错题'] }
+  }
+  const todayName = WEEK[new Date().getDay()]
+  let day = plan.days.find((d) => d.day === todayName) || plan.days[0]
+  if (!day) { day = { day: '今日', focus: '推荐强化', tasks: [] }; plan.days.unshift(day) }
+  if (!Array.isArray(day.tasks)) day.tasks = []
+  let added = 0
+  items.forEach((it) => {
+    if (!it || !it.name) return
+    const title = (it.type === 'grammar' ? '语法专项：' : it.type === 'vocab' ? '词汇强化：' : '') + it.name
+    if (day.tasks.some((t) => t.title === title)) return
+    day.tasks.push({ title, type: PLAN_TASK_TYPE[it.type] || 'vocab', minutes: 15, to: it.to || '/plan' })
+    added++
+  })
+  plan.appliedAt = new Date().toISOString()
+  db.prepare('INSERT INTO user_plans (user_id, content_json, source) VALUES (?,?,?)').run(req.user.id, JSON.stringify(plan), 'recommend')
+  res.json({ ok: true, added, plan })
+})
+
+// ================= 通知（Agent 周期提醒） =================
+function ensureWrongReminders(uid) {
+  const old = db.prepare("SELECT COUNT(*) c FROM wrong_questions WHERE user_id=? AND resolved=0 AND created_at < to_char(now() - interval '3 days','YYYY-MM-DD HH24:MI:SS')").get(uid).c
+  if (Number(old) <= 0) return
+  const recent = db.prepare("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND type='wrong_review' AND created_at > to_char(now() - interval '1 day','YYYY-MM-DD HH24:MI:SS')").get(uid).c
+  if (Number(recent) > 0) return
+  db.prepare('INSERT INTO notifications (user_id, type, title, content, link) VALUES (?,?,?,?,?)')
+    .run(uid, 'wrong_review', 'AI 教练 · 错题重测提醒', `你有 ${old} 道错题已超过 3 天未复习，建议去错题本重测巩固。`, '/wrong')
+}
+router.get('/notifications', (req, res) => {
+  ensureWrongReminders(req.user.id)
+  const rows = db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY read ASC, id DESC LIMIT 20').all(req.user.id)
+  const unread = db.prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND read=0').get(req.user.id).c
+  res.json({ items: rows.map((r) => ({ id: r.id, type: r.type, title: r.title, content: r.content, link: r.link, read: !!r.read, createdAt: r.created_at })), unread })
+})
+router.post('/notifications/:id/read', (req, res) => {
+  db.prepare('UPDATE notifications SET read=1 WHERE id=? AND user_id=?').run(req.params.id, req.user.id)
+  res.json({ ok: true })
 })
 
 export default router
