@@ -405,7 +405,7 @@ router.get('/usage/summary', (req, res) => {
 })
 
 router.post('/rewards/checkin', (req, res) => {
-  const r = RW.checkin(req.user.id)
+  const r = RW.checkinNoPoints(req.user.id)
   res.json({ ...r, summary: RW.summary(req.user.id) })
 })
 
@@ -429,6 +429,22 @@ router.post('/member/upgrade', (req, res) => {
   const days = Number(req.body?.days) || 30
   const member = RW.upgradeMembership(req.user.id, days)
   res.json({ ok: true, member, message: `已开通 ${days} 天会员（演示，未接入真实支付）` })
+})
+
+// 邀请好友（邀请码）
+router.get('/rewards/invite', (req, res) => {
+  res.json(RW.getInviteInfo(req.user.id))
+})
+
+// 会员（积分开通）
+router.get('/rewards/member-plans', (req, res) => {
+  res.json({ plans: RW.MEMBER_PLANS, member: RW.getMembership(req.user.id) })
+})
+router.post('/rewards/membership', (req, res) => {
+  const days = Number(req.body?.days) || 30
+  const r = RW.openMembershipWithPoints(req.user.id, days)
+  if (!r) return res.status(400).json({ error: '积分不足', code: 'NO_POINTS' })
+  res.json({ ok: true, ...r })
 })
 
 // ================= 首次能力测评 =================

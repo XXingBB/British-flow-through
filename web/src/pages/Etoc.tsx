@@ -1,3 +1,4 @@
+import { costSuffix } from '../featureCosts'
 import { useEffect, useState } from 'react'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
@@ -60,7 +61,7 @@ export default function Etoc() {
               <div className="text-[15px] text-slate-800 leading-relaxed bg-slate-50 rounded-xl p-3.5">{sel.source_text}</div>
               {sel.hint && <div className="text-xs text-slate-400 mt-2">提示：{sel.hint}</div>}
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="写下你的中文译文…（提交前不可看参考译文）" className="input resize-none mt-3 !text-[15px] leading-relaxed" />
-              <div className="flex items-center justify-between mt-3"><span className="text-xs text-slate-400">{text.length} 字</span><button onClick={grade} disabled={busy} className="btn-primary">{busy ? <><Spinner className="w-4 h-4" />批改中…</> : <><Icon name="sparkles" className="w-4 h-4" />提交批改</>}</button></div>
+              <div className="flex items-center justify-between mt-3"><span className="text-xs text-slate-400">{text.length} 字</span><button onClick={grade} disabled={busy} className="btn-primary">{busy ? <><Spinner className="w-4 h-4" />批改中…</> : <><Icon name="sparkles" className="w-4 h-4" />提交批改{costSuffix('writing')}</>}</button></div>
             </div>
           )}
           {result && (

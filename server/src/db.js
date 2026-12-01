@@ -531,6 +531,16 @@ export function initDb() {
     updated_at TEXT DEFAULT ${DEF},
     PRIMARY KEY(user_id, word_id)
   );
+
+  CREATE TABLE IF NOT EXISTS invite_records (
+    id SERIAL PRIMARY KEY,
+    inviter_id INTEGER NOT NULL,
+    invitee_id INTEGER NOT NULL,
+    code TEXT,
+    points INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT ${DEF},
+    UNIQUE(invitee_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
@@ -542,6 +552,8 @@ export function initDb() {
   ensureColumn('sentence_submissions', 'source', 'TEXT')
   ensureColumn('users', 'role', "TEXT DEFAULT 'user'")
   ensureColumn('mock_papers', 'reading_passage', 'TEXT')
+  ensureColumn('users', 'invite_code', 'TEXT')
+  ensureColumn('users', 'invited_by', 'INTEGER')
 
   return db
 }

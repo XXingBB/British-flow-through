@@ -145,3 +145,57 @@ export function summary(userId) {
     dailyCap: DAILY_CAP,
   }
 }
+
+
+// ===== 邀请 / 会员（积分制）=====
+export const INVITE_BONUS = 50
+export const INVITE_WELCOME = 20
+export const MEMBER_PLANS = [ { days: 7, cost: 150, name: '会员体验 7 天' }, { days: 30, cost: 500, name: '会员月卡 30 天' } ]
+
+export function ensureInviteCode(userId) {
+  const r = db.prepare('SELECT invite_code FROM users WHERE id=?').get(userId)
+  if (r && r.invite_code) return r.invite_code
+  let code = ''
+  for (let i = 0; i < 10; i++) {
+    code = 'BFT' + Number(userId).toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase()
+    const dup = db.prepare('SELECT 1 x FROM users WHERE invite_code=?').get(code)
+    if (!dup) break
+  }
+  db.prepare('UPDATE users SET invite_code=? WHERE id=?').run(code, userId)
+  return code
+}
+
+export function getInviteInfo(userId) {
+  const code = ensureInviteCode(userId)
+  const cnt = Number(db.prepare('SELECT COUNT(*) c FROM invite_records WHERE inviter_id=?').get(userId).c)
+  const earned = Number(db.prepare('SELECT COALESCE(SUM(points),0) s FROM invite_records WHERE inviter_id=?').get(userId).s)
+  return { code, invitedCount: cnt, pointsEarned: earned, bonusPerInvite: INVITE_BONUS, welcome: INVITE_WELCOME }
+}
+
+export function awardInvite(inviterId, inviteeId, code) {
+  if (!inviterId || !inviteeId || inviterId === inviteeId) return
+  const exists = db.prepare('SELECT 1 x FROM invite_records WHERE invitee_id=?').get(inviteeId)
+  if (exists) return
+  const got = addPoints(inviterId, { action: 'invite', points: INVITE_BONUS, note: '邀请好友注册奖励' }) || 0
+  db.prepare('INSERT INTO invite_records (inviter_id, invitee_id, code, points) VALUES (?,?,?,?)').run(inviterId, inviteeId, code, got)
+  addPoints(inviteeId, { action: 'invite_welcome', points: INVITE_WELCOME, note: '受邀注册欢迎积分' })
+}
+
+export function openMembershipWithPoints(userId, days) {
+  const plan = MEMBER_PLANS.find((p) => p.days === Number(days)) || MEMBER_PLANS[1]
+  const after = spendPoints(userId, plan.cost, '开通会员：' + plan.name)
+  if (!after) return null
+  const member = upgradeMembership(userId, plan.days)
+  return { member, cost: plan.cost, days: plan.days, points: after }
+}
+
+export function checkinNoPoints(userId) {
+  const today = todayStr()
+  const row = db.prepare('SELECT * FROM checkins WHERE user_id=? AND date=?').get(userId, today)
+  if (row) return { already: true, streak: row.streak }
+  const y = new Date(); y.setDate(y.getDate() - 1)
+  const prev = db.prepare('SELECT * FROM checkins WHERE user_id=? AND date=?').get(userId, todayStr(y))
+  const streak = prev ? prev.streak + 1 : 1
+  db.prepare('INSERT INTO checkins (user_id, date, streak) VALUES (?,?,?)').run(userId, today, streak)
+  return { already: false, streak }
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../store'
@@ -12,9 +12,17 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [nickname, setNickname] = useState('')
+  const [invite, setInvite] = useState('')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [countdown, setCountdown] = useState(0)
+
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search)
+    const inv = sp.get('invite')
+    if (inv) setInvite(inv.trim().toUpperCase())
+    if (sp.get('mode') === 'register') setMode('register')
+  }, [])
 
   async function sendCode() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('请输入正确的邮箱', 'err')
@@ -38,7 +46,7 @@ export default function Login() {
         toast('欢迎回来，' + (d.user.nickname || ''))
         nav(d.user.role === 'admin' ? '/admin' : '/home')
       } else {
-        const d = await api.auth.register({ email, code, password, nickname })
+        const d = await api.auth.register({ email, code, password, nickname, inviteCode: invite || undefined })
         login(d.user, d.accessToken)
         toast('注册成功，开始你的学习之旅！')
         nav(d.user.onboarded ? '/home' : '/onboarding')
@@ -116,6 +124,10 @@ export default function Login() {
                   <div>
                     <label className="label">昵称</label>
                     <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="给自己起个名字（可选）" />
+                  </div>
+                  <div>
+                    <label className="label">邀请码（可选）</label>
+                    <input className="input" value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="填写好友邀请码，双方都得积分" />
                   </div>
                 </>
               )}

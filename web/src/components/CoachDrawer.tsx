@@ -70,6 +70,7 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
         )}
 
         <div className="p-3 border-t border-slate-100 safe-bottom">
+          <div className="text-[10px] text-slate-400 px-1 pb-1">超额度 2 积分/条</div>
           <div className="flex items-end gap-2">
             <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}

@@ -1,3 +1,4 @@
+import { costSuffix } from '../featureCosts'
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api, Word } from '../api'
@@ -110,7 +111,7 @@ export default function WordSentence() {
               <span className="text-xs text-slate-400">{text.trim().split(/\s+/).filter(Boolean).length} 词</span>
               <div className="flex gap-2">
                 {result && step < 2 && <button onClick={next} className="btn-ghost">下一步 <Icon name="arrow" className="w-4 h-4" /></button>}
-                <button onClick={submit} disabled={busy || !text.trim()} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : <><Icon name="sparkles" className="w-4 h-4" />提交批改</>}</button>
+                <button onClick={submit} disabled={busy || !text.trim()} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : <><Icon name="sparkles" className="w-4 h-4" />提交批改{costSuffix('sentence')}</>}</button>
               </div>
             </div>
           </div>

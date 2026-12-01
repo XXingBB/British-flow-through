@@ -1,3 +1,4 @@
+import { costSuffix } from '../featureCosts'
 import { useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner, toast } from '../components/ui'
@@ -95,7 +96,7 @@ export default function Speaking() {
               <div className="font-bold text-slate-900 text-sm">{cur.emoji} {cur.name} · AI 考官</div>
               <div className="text-[11px] text-emerald-500">● 在线 · 全程英文</div>
             </div>
-            {started && <button onClick={getFeedback} disabled={busy} className="btn-soft !py-1.5 !px-3 text-xs">结束并反馈</button>}
+            {started && <button onClick={getFeedback} disabled={busy} className="btn-soft !py-1.5 !px-3 text-xs">结束并反馈{costSuffix('speaking')}</button>}
           </div>
           <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/60">
             {!started ? (

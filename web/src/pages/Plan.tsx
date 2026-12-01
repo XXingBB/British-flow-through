@@ -1,3 +1,4 @@
+import { costSuffix } from '../featureCosts'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
@@ -47,7 +48,7 @@ export default function Plan() {
           <p className="muted mt-0.5">基于你的目标与学习数据，生成一周可执行计划</p>
         </div>
         <button onClick={generate} disabled={busy} className="btn-primary shrink-0">
-          {busy ? <><Spinner className="w-4 h-4" />生成中…</> : <><Icon name="sparkles" className="w-4 h-4" />{plan ? '重新生成' : '生成计划'}</>}
+          {busy ? <><Spinner className="w-4 h-4" />生成中…</> : <><Icon name="sparkles" className="w-4 h-4" />{plan ? '重新生成' : '生成计划'}{costSuffix('plan')}</>}
         </button>
       </div>
 
@@ -56,7 +57,7 @@ export default function Plan() {
           <div className="text-5xl mb-3">🗓️</div>
           <div className="text-lg font-bold text-slate-900">还没有学习计划</div>
           <p className="muted mt-1 max-w-md mx-auto">AI 会根据你的目标考试「{user?.examGoal ? EXAM_LABEL[user.examGoal] : '—'}」、词汇掌握度与写作水平，安排每天 30–60 分钟的学习任务。</p>
-          <button onClick={generate} disabled={busy} className="btn-primary mt-5">{busy ? <Spinner className="w-4 h-4" /> : '一键生成本周计划'}</button>
+          <button onClick={generate} disabled={busy} className="btn-primary mt-5">{busy ? <Spinner className="w-4 h-4" /> : <>{'一键生成本周计划'}{costSuffix('plan')}</>}</button>
         </div>
       ) : (
         <>

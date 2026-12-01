@@ -1,3 +1,4 @@
+import { costSuffix } from '../featureCosts'
 import { useEffect, useState } from 'react'
 import { api, EXAM_LABEL, WritingResult } from '../api'
 import { useAuth } from '../store'
@@ -98,7 +99,7 @@ export default function Writing() {
               <div className="flex items-center justify-between mt-3">
                 <span className={`text-xs ${wc < 5 ? 'text-slate-400' : 'text-emerald-600'}`}>{wc} 词</span>
                 <button onClick={grade} disabled={busy || wc < 5} className="btn-primary">
-                  {busy ? <><Spinner className="w-4 h-4" />AI 批改中…</> : <><Icon name="sparkles" className="w-4 h-4" />提交批改</>}
+                  {busy ? <><Spinner className="w-4 h-4" />AI 批改中…</> : <><Icon name="sparkles" className="w-4 h-4" />提交批改{costSuffix('writing')}</>}
                 </button>
               </div>
             </div>

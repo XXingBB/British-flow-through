@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { db } from '../db.js'
 import config from '../config.js'
 import { sendCodeEmail, smtpConfigured } from '../mailer.js'
+import * as RW from '../rewards.js'
 import {
   signAccess, issueRefresh, rotateRefresh, revokeRefresh, setRefreshCookie,
   sanitizeUser, requireAuth,
@@ -49,7 +50,7 @@ router.post('/send-code', async (req, res) => {
 
 // 注册
 router.post('/register', (req, res) => {
-  const { email, code, password, nickname } = req.body || {}
+  const { email, code, password, nickname, inviteCode } = req.body || {}
   if (!EMAIL_RE.test(email || '')) return res.status(400).json({ error: '邮箱格式不正确' })
   if (!code) return res.status(400).json({ error: '请输入验证码' })
   if (!password || password.length < 6) return res.status(400).json({ error: '密码至少 6 位' })
@@ -67,6 +68,15 @@ router.post('/register', (req, res) => {
   const info = db.prepare('INSERT INTO users (email, password_hash, nickname, email_verified) VALUES (?,?,?,1)')
     .run(email, hash, nickname || email.split('@')[0])
   db.prepare('UPDATE email_codes SET used = 1 WHERE id = ?').run(rec.id)
+
+  // 邀请码：绑定邀请人并发放奖励
+  if (inviteCode) {
+    const inv = db.prepare('SELECT id FROM users WHERE invite_code=?').get(String(inviteCode).trim())
+    if (inv && inv.id !== info.lastInsertRowid) {
+      db.prepare('UPDATE users SET invited_by=? WHERE id=?').run(inv.id, info.lastInsertRowid)
+      RW.awardInvite(inv.id, info.lastInsertRowid, String(inviteCode).trim())
+    }
+  }
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)
   const accessToken = signAccess(user)
