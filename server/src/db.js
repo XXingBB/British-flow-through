@@ -456,6 +456,19 @@ export function initDb() {
     kind TEXT,
     created_at BIGINT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS word_meta (
+    word_id TEXT PRIMARY KEY,
+    phonetic_uk TEXT,
+    phonetic_us TEXT,
+    senses_json TEXT,
+    examples_json TEXT,
+    collocations_json TEXT,
+    family_json TEXT,
+    tip TEXT,
+    cefr TEXT,
+    topic TEXT
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

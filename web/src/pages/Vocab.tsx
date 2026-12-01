@@ -22,12 +22,22 @@ export default function Vocab() {
   const [loading, setLoading] = useState(true)
   const [rating, setRating] = useState(false)
   const [session, setSession] = useState({ done: 0, again: 0, good: 0 })
+  const [meta, setMeta] = useState<any>(null)
+  const [metaLoading, setMetaLoading] = useState(false)
 
   const load = useCallback(async (ex: string) => {
-    setLoading(true); setIdx(0); setFlipped(false); setSession({ done: 0, again: 0, good: 0 })
+    setLoading(true); setIdx(0); setFlipped(false); setSession({ done: 0, again: 0, good: 0 }); setMeta(null)
     try {
       const d = await api.get(`/vocab/due?exam=${ex}&limit=20`)
-      setItems(d.items)
+      let list = d.items
+      const wid = new URLSearchParams(window.location.search).get('word')
+      if (wid) {
+        try {
+          const dd = await api.get('/words/' + wid)
+          if (dd?.word) { const w: any = { id: dd.word.id, word: dd.word.word, phonetic: dd.word.phonetic, pos: dd.word.pos, meaning: dd.word.meaning, tags: dd.word.tags, freq: dd.word.freq }; list = [w, ...list.filter((x: any) => x.id !== w.id)] }
+        } catch {}
+      }
+      setItems(list)
     } catch (e: any) { toast(e.message, 'err') } finally { setLoading(false) }
   }, [])
 
@@ -44,6 +54,12 @@ export default function Vocab() {
       setFlipped(false)
       setTimeout(() => setIdx((i) => i + 1), 120)
     } catch (e: any) { toast(e.message, 'err') } finally { setRating(false) }
+  }
+
+  async function openMeta() {
+    if (!cur) return
+    setMetaLoading(true)
+    try { setMeta(await api.get('/words/' + cur.id)) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
   }
 
   const finished = !loading && items.length > 0 && idx >= items.length
@@ -115,9 +131,30 @@ export default function Vocab() {
                 </div>
                 <button onClick={(e) => { e.stopPropagation(); nav(`/word-sentence?word=${cur.id}`) }}
                   className="btn-soft self-start mt-3 !py-2"><Icon name="layers" className="w-4 h-4" />用它造句（词连句）</button>
+                <button onClick={(e) => { e.stopPropagation(); openMeta() }}
+                  className="btn-ghost self-start mt-2 !py-2 text-xs">{metaLoading ? <Spinner className="w-3.5 h-3.5" /> : <Icon name="book" className="w-4 h-4" />}词典详情（音标/例句/词族）</button>
               </div>
             </div>
           </div>
+
+          {meta?.meta && meta.word?.id === cur.id && (
+            <div className="card p-5 mt-4 animate-fade-up">
+              <div className="flex items-center gap-2 flex-wrap mb-2">
+                <span className="text-sm font-bold text-slate-800">词典详情</span>
+                {meta.meta.cefr && <span className="chip bg-brand-50 text-brand-600">CEFR {meta.meta.cefr}</span>}
+                {meta.meta.topic && <span className="chip bg-slate-100 text-slate-500">{meta.meta.topic}</span>}
+                {meta.word?.exam && <span className="chip bg-violet-50 text-violet-600">{EXAM_LABEL[meta.word.exam] || meta.word.exam}</span>}
+                {meta.word?.tags?.map((t: string) => <span key={t} className="chip bg-amber-50 text-amber-600">{t}</span>)}
+                {meta.word?.freq != null && <span className="chip bg-slate-100 text-slate-500">真题 {meta.word.freq} 次</span>}
+              </div>
+              {(meta.meta.uk || meta.meta.us) && <div className="text-slate-400 text-sm mb-2">英 {meta.meta.uk} · 美 {meta.meta.us}</div>}
+              {meta.meta.senses?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">释义</div><div className="space-y-0.5">{meta.meta.senses.map((s: any, i: number) => <div key={i} className="text-sm text-slate-700"><span className="text-brand-500 mr-1">{s.pos}</span>{s.zh}</div>)}</div></div>}
+              {meta.meta.examples?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">例句</div><div className="space-y-1">{meta.meta.examples.map((e: any, i: number) => <div key={i} className="text-sm text-slate-700">{e.en}</div>)}</div></div>}
+              {meta.meta.family?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">词族</div><div className="flex flex-wrap gap-1.5">{meta.meta.family.map((f: string, i: number) => <span key={i} className="chip bg-slate-100 text-slate-600">{f}</span>)}</div></div>}
+              {meta.meta.collocations?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">搭配</div><div className="flex flex-wrap gap-1.5">{meta.meta.collocations.map((c: string, i: number) => <span key={i} className="chip bg-brand-50 text-brand-600">{c}</span>)}</div></div>}
+              {meta.meta.tip && <div className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2 mt-1">{meta.meta.tip}</div>}
+            </div>
+          )}
 
           {flipped ? (
             <div className="grid grid-cols-4 gap-2 mt-4 animate-fade-up">

@@ -6,6 +6,7 @@ import { db, initDb, wordsCount } from './db.js'
 import { buildVocabQuestions } from './exam.js'
 import { GRAMMAR } from './grammar_seed.js'
 import { GRAMMAR_QUESTIONS } from './grammar_questions_seed.js'
+import { readFileSync } from 'node:fs'
 
 const VOCAB_DIR = path.join(config.root, 'data', 'vocab')
 
@@ -205,7 +206,8 @@ export function ensureSeed() {
   const m = seedMock()
   const g = seedGrammar()
   const e2c = seedE2C()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c }
+  const wm = seedWordMeta()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm }
 }
 
 const E2C_PROMPTS = [
@@ -226,6 +228,27 @@ export function seedE2C() {
     ON CONFLICT (id) DO UPDATE SET exam=EXCLUDED.exam, level=EXCLUDED.level, source_text=EXCLUDED.source_text, reference=EXCLUDED.reference, hint=EXCLUDED.hint`)
   E2C_PROMPTS.forEach((p) => stmt.run(p.id, p.exam, p.level, p.source, p.reference, p.hint))
   return { count: E2C_PROMPTS.length }
+}
+
+export function seedWordMeta() {
+  initDb()
+  const n = Number(db.prepare('SELECT COUNT(*) c FROM word_meta').get().c)
+  if (n > 0) return { skipped: true, count: n }
+  let data
+  try { data = JSON.parse(readFileSync(new URL('../data/word_meta.json', import.meta.url), 'utf8')) } catch (e) { return { skipped: true, error: String(e.message || e) } }
+  const rows = db.prepare('SELECT id, word FROM words').all()
+  const byWord = new Map(rows.map((r) => [String(r.word || '').toLowerCase(), r.id]))
+  const stmt = db.prepare(`INSERT INTO word_meta (word_id, phonetic_uk, phonetic_us, senses_json, examples_json, collocations_json, family_json, tip, cefr, topic)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT (word_id) DO UPDATE SET phonetic_uk=EXCLUDED.phonetic_uk, phonetic_us=EXCLUDED.phonetic_us, senses_json=EXCLUDED.senses_json, examples_json=EXCLUDED.examples_json, collocations_json=EXCLUDED.collocations_json, family_json=EXCLUDED.family_json, tip=EXCLUDED.tip, cefr=EXCLUDED.cefr, topic=EXCLUDED.topic`)
+  let c = 0
+  for (const [wkey, m] of Object.entries(data)) {
+    const wid = byWord.get(String(wkey).toLowerCase())
+    if (!wid) continue
+    stmt.run(wid, m.uk || '', m.us || '', JSON.stringify(m.senses || []), JSON.stringify(m.ex || []), JSON.stringify(m.col || []), JSON.stringify(m.fam || []), m.tip || '', m.cefr || '', m.topic || '')
+    c++
+  }
+  return { count: c }
 }
 
 export function seedGrammar() {

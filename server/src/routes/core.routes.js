@@ -756,4 +756,16 @@ router.get('/practice/corpus', (req, res) => {
   res.json({ items })
 })
 
+router.get('/words/:id', (req, res) => {
+  const w = db.prepare('SELECT * FROM words WHERE id=?').get(req.params.id)
+  if (!w) return res.status(404).json({ error: '词条不存在' })
+  const m = db.prepare('SELECT * FROM word_meta WHERE word_id=?').get(w.id)
+  let tags = []; try { tags = JSON.parse(w.tags || '[]') } catch {}
+  const J = (s) => { try { return JSON.parse(s || '[]') } catch { return [] } }
+  res.json({
+    word: { id: w.id, word: w.word, phonetic: w.phonetic, pos: w.pos, meaning: w.meaning, exam: w.exam, kind: w.kind, difficulty: w.difficulty, freq: w.freq, tags },
+    meta: m ? { uk: m.phonetic_uk, us: m.phonetic_us, senses: J(m.senses_json), examples: J(m.examples_json), collocations: J(m.collocations_json), family: J(m.family_json), tip: m.tip, cefr: m.cefr, topic: m.topic } : null,
+  })
+})
+
 export default router
