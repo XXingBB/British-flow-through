@@ -1,0 +1,114 @@
+﻿[
+    {
+        "Source":  "ECDICT",
+        "File":  "ecdict.csv",
+        "SizeMB":  62.95,
+        "SHA256":  "D1ECBDF9EE2B920AFB6F430CA6B6BB9F559588CF0DFF86E04BD255F9390843CC",
+        "URL":  "https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv"
+    },
+    {
+        "Source":  "ECDICT",
+        "File":  "lemma.en.txt",
+        "SizeMB":  2.21,
+        "SHA256":  "E255B097404E3E0052060E2DDF6E15A1414F577071D63D51D2CA0CE9DACEE0FC",
+        "URL":  "https://raw.githubusercontent.com/skywind3000/ECDICT/master/lemma.en.txt"
+    },
+    {
+        "Source":  "ECDICT",
+        "File":  "LICENSE",
+        "SizeMB":  0,
+        "SHA256":  "F8552DD246F61A4E064569EAE6194A01C6B3D63B03BF27C6CA863593C549ED0F",
+        "URL":  "https://raw.githubusercontent.com/skywind3000/ECDICT/master/LICENSE"
+    },
+    {
+        "Source":  "word-atlas",
+        "File":  "word-atlas.json",
+        "SizeMB":  7.72,
+        "SHA256":  "E4E3410809047711CD2A25FCCAFCEBB46124CE1EEB98829DC12DE0335DE71234",
+        "URL":  "https://raw.githubusercontent.com/designfuchen/word-atlas/main/data/word-atlas.json"
+    },
+    {
+        "Source":  "word-atlas",
+        "File":  "word-atlas.csv",
+        "SizeMB":  5.07,
+        "SHA256":  "2E4D4C72D3610B6C67567DBA00CB312DA42218A1404172660E2837A5027A7599",
+        "URL":  "https://raw.githubusercontent.com/designfuchen/word-atlas/main/data/word-atlas.csv"
+    },
+    {
+        "Source":  "word-atlas",
+        "File":  "CONTENT_LICENSE.md",
+        "SizeMB":  0,
+        "SHA256":  "AF943D13CE868A7E2F38216D4AFF08940ABE985EAE52D2C4BEEAE7E07654E5E6",
+        "URL":  "https://raw.githubusercontent.com/designfuchen/word-atlas/main/CONTENT_LICENSE.md"
+    },
+    {
+        "Source":  "aiyuedu",
+        "File":  "wordlist.csv",
+        "SizeMB":  2.14,
+        "SHA256":  "B386326F01F9CFE023B66B87274490DFE32348AE6F462690F1EFAA2394C9198C",
+        "URL":  "https://raw.githubusercontent.com/chen3feng/aiyuedu/main/data/wordlists/wordlist.csv"
+    },
+    {
+        "Source":  "aiyuedu",
+        "File":  "surface_lemma.json",
+        "SizeMB":  4.37,
+        "SHA256":  "0FD60EF8A6148AC76F3FA99E237552036185580882DDD6B5099BA22A54886CF0",
+        "URL":  "https://raw.githubusercontent.com/chen3feng/aiyuedu/main/data/wordlists/surface_lemma.json"
+    },
+    {
+        "Source":  "aiyuedu",
+        "File":  "README.md",
+        "SizeMB":  0.01,
+        "SHA256":  "1DF06CFE6E96FDECB750D7B91C14AA6D824635A74D0DA7339EC433C9CCC2694A",
+        "URL":  "https://raw.githubusercontent.com/chen3feng/aiyuedu/main/data/wordlists/README.md"
+    },
+    {
+        "Source":  "english-words",
+        "File":  "words_alpha.txt",
+        "SizeMB":  4.04,
+        "SHA256":  "3ED0C94610D8BCF7C11BBB49C56AA49C7234D32B66824DF91F554169E572DA48",
+        "URL":  "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
+    },
+    {
+        "Source":  "english-words",
+        "File":  "LICENSE.md",
+        "SizeMB":  0,
+        "SHA256":  "B5065838CBAC452DFC855BA6E6E031481AD2C68406F70D21EAD9321374653E6C",
+        "URL":  "https://raw.githubusercontent.com/dwyl/english-words/master/LICENSE.md"
+    },
+    {
+        "Source":  "cmudict",
+        "File":  "cmudict.dict",
+        "SizeMB":  3.45,
+        "SHA256":  "81917843C7F44CE2B094AC63873C2C7A4CF802040792C455BA3CA406891C3D22",
+        "URL":  "https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict"
+    },
+    {
+        "Source":  "cmudict",
+        "File":  "LICENSE",
+        "SizeMB":  0,
+        "SHA256":  "BD4CE8E44170A5F9F481310CA85C51DE3C4F851A65E679B40E603B143BD3542A",
+        "URL":  "https://raw.githubusercontent.com/cmusphinx/cmudict/master/LICENSE"
+    },
+    {
+        "Source":  "cmudict",
+        "File":  "README",
+        "SizeMB":  0,
+        "SHA256":  "00C34E7564F1F6A68DE02E12C123D801471DA92BC3091F7D89B605F238BF8554",
+        "URL":  "https://raw.githubusercontent.com/cmusphinx/cmudict/master/README"
+    },
+    {
+        "Source":  "tatoeba",
+        "File":  "eng_sentences.tsv.bz2",
+        "SizeMB":  23.81,
+        "SHA256":  "00E8F4618F4EADC799A55956AF237ED70FDCBD7163151C81711971D71EF40302",
+        "URL":  "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2"
+    },
+    {
+        "Source":  "faa",
+        "File":  "pcg.pdf",
+        "SizeMB":  0.55,
+        "SHA256":  "5AEBF07A8CEB16623E2D2B7E4DD91D0E46997E5017AE092551BB82A295EF15E7",
+        "URL":  "https://www.faa.gov/air_traffic/publications/media/pcg.pdf"
+    }
+]
