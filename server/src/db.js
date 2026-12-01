@@ -2,8 +2,14 @@ import { DatabaseSync } from 'node:sqlite'
 import config from './config.js'
 
 export const db = new DatabaseSync(config.dbPath)
-db.exec('PRAGMA journal_mode = WAL;')
-db.exec('PRAGMA foreign_keys = ON;')
+// 多进程（api/admin 共用同一 SQLite）并发保护
+try { db.exec('PRAGMA busy_timeout = 8000;') } catch {}
+try {
+  const m = db.prepare('PRAGMA journal_mode').get()
+  const mode = m ? String(m.journal_mode || '').toLowerCase() : ''
+  if (mode !== 'wal') db.exec('PRAGMA journal_mode = WAL;')
+} catch (e) { console.warn('[db] set WAL skipped:', e.message) }
+try { db.exec('PRAGMA foreign_keys = ON;') } catch {}
 
 export function initDb() {
   db.exec(`
