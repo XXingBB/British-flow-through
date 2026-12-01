@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import config from './config.js'
 import { db, initDb, wordsCount } from './db.js'
 import { buildVocabQuestions } from './exam.js'
+import { GRAMMAR } from './grammar_seed.js'
 
 const VOCAB_DIR = path.join(config.root, 'data', 'vocab')
 
@@ -194,7 +195,21 @@ export function ensureSeed() {
   const a = ensureAdmin()
   const s = seedSiteContent()
   const m = seedMock()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m }
+  const g = seedGrammar()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g }
+}
+
+export function seedGrammar() {
+  initDb()
+  const ins = db.prepare(`INSERT INTO grammar_nodes (id, name, category, level, summary, content, examples_json, tags, sort)
+    VALUES (?,?,?,?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, category=EXCLUDED.category, level=EXCLUDED.level,
+      summary=EXCLUDED.summary, content=EXCLUDED.content, examples_json=EXCLUDED.examples_json, tags=EXCLUDED.tags, sort=EXCLUDED.sort`)
+  GRAMMAR.forEach((g, i) => ins.run(g.id, g.name, g.category, g.level, g.summary, g.content, JSON.stringify(g.examples || []), JSON.stringify(g.tags || []), g.sort || i))
+  db.exec('DELETE FROM grammar_edges')
+  const ie = db.prepare('INSERT INTO grammar_edges (child_id, parent_id, relation) VALUES (?,?,?)')
+  GRAMMAR.forEach((g) => (g.prereq || []).forEach((p) => ie.run(g.id, p, 'prereq')))
+  return { nodes: GRAMMAR.length }
 }
 
 // ---- 模考题库（原创阅读素材，规避真题版权） ----

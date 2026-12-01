@@ -19,6 +19,8 @@ import Rewards from './pages/Rewards'
 import Admin from './pages/Admin'
 import Assessment from './pages/Assessment'
 import Mock from './pages/Mock'
+import Grammar from './pages/Grammar'
+import Wrong from './pages/Wrong'
 
 function Splash() {
   return (
@@ -64,6 +66,9 @@ export default function App() {
         <Route path="/vocab" element={<Vocab />} />
         <Route path="/assessment" element={<Assessment />} />
         <Route path="/mock" element={<Mock />} />
+        <Route path="/grammar" element={<Grammar />} />
+        <Route path="/grammar/:id" element={<Grammar />} />
+        <Route path="/wrong" element={<Wrong />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
         <Route path="/listening" element={<Listening />} />

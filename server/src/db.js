@@ -382,6 +382,43 @@ export function initDb() {
     weak_json TEXT,
     created_at TEXT DEFAULT ${DEF}
   );
+
+  CREATE TABLE IF NOT EXISTS grammar_nodes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT,
+    level TEXT,
+    summary TEXT,
+    content TEXT,
+    examples_json TEXT,
+    tags TEXT,
+    sort INTEGER DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS grammar_edges (
+    id SERIAL PRIMARY KEY,
+    child_id TEXT,
+    parent_id TEXT,
+    relation TEXT DEFAULT 'prereq'
+  );
+
+  CREATE TABLE IF NOT EXISTS wrong_questions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    source TEXT,
+    ref_id TEXT,
+    section TEXT,
+    knowledge_point TEXT,
+    stem TEXT,
+    options_json TEXT,
+    answer_idx INTEGER,
+    chosen_idx INTEGER,
+    analysis TEXT,
+    resolved INTEGER DEFAULT 0,
+    retry_correct INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT ${DEF},
+    UNIQUE(user_id, source, ref_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

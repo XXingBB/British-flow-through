@@ -18,12 +18,14 @@ export default function Dashboard() {
   const [plan, setPlan] = useState<any>(null)
   const [assessed, setAssessed] = useState<boolean | null>(null)
   const [pred, setPred] = useState<any>(null)
+  const [rec, setRec] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     api.get<Overview>('/stats/overview').then(setOv).catch(() => {}).finally(() => setLoading(false))
     api.get('/plan/current').then((d) => setPlan(d.plan)).catch(() => {})
     api.get('/profile/summary').then((d) => { setAssessed(d.assessed); setPred(d.predict) }).catch(() => {})
+    api.get('/recommend').then(setRec).catch(() => {})
   }, [])
 
   const today = ov?.last14?.[ov.last14.length - 1]
@@ -36,6 +38,8 @@ export default function Dashboard() {
   const quick = [
     { icon: 'target', title: '能力测评', desc: assessed ? '已生成画像' : '快速测评', to: '/assessment', tone: 'bg-sky-50 text-sky-600' },
     { icon: 'chart', title: '模考', desc: '全真模拟 · 判分', to: '/mock', tone: 'bg-rose-50 text-rose-500' },
+    { icon: 'layers', title: '语法图谱', desc: '知识点 · 前置路径', to: '/grammar', tone: 'bg-indigo-50 text-indigo-600' },
+    { icon: 'book', title: '错题本', desc: '归类 · 重测', to: '/wrong', tone: 'bg-amber-50 text-amber-600' },
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },
@@ -122,6 +126,27 @@ export default function Dashboard() {
               </button>
             ))}
           </div>
+
+          {/* 个性化推荐 */}
+          {rec?.items?.length > 0 && (
+            <div className="card p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className="section-title flex items-center gap-2"><Icon name="sparkles" className="w-4 h-4 text-brand-500" />个性化推荐</div>
+                <Link to="/wrong" className="text-xs text-brand-600 font-semibold">错题本</Link>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {rec.items.map((it: any, i: number) => {
+                  const label: Record<string, string> = { grammar: '语法', vocab: '词汇', mock: '模考', writing: '写作', plan: '规划' }
+                  return (
+                    <Link key={i} to={it.to} className="rounded-xl border border-slate-100 p-3 hover:bg-slate-50 transition min-w-0">
+                      <div className="flex items-center gap-2"><span className="chip bg-brand-50 text-brand-600">{label[it.type] || it.type}</span><span className="font-semibold text-slate-800 text-sm truncate">{it.name}</span></div>
+                      <div className="text-[11px] text-slate-400 mt-1 line-clamp-2">{it.reason}</div>
+                    </Link>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* 近14天 */}
           <div className="card p-5">

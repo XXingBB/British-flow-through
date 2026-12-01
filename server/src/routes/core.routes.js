@@ -437,6 +437,7 @@ router.post('/assessment/submit', wrap(async (req, res) => {
   const review = vocab.map((q, i) => {
     const ok = Number(answers[i]) === q.answer
     if (ok) correct++
+    else insertWrong(req.user.id, { source: 'assessment', refId: s.id + ':' + q.id, section: 'vocab', stem: q.stem, options: q.options, answerIdx: q.answer, chosenIdx: Number(answers[i]), analysis: q.analysis })
     return { stem: q.stem, correct: ok, answer: q.options[q.answer], analysis: q.analysis }
   })
   const vocabPct = vocab.length ? Math.round((correct / vocab.length) * 100) : 0
@@ -513,6 +514,7 @@ router.post('/mock/:id/submit', wrap(async (req, res) => {
     const chosen = Number(answers[q.id])
     const ok = chosen === q.answer
     if (ok) { score += q.points; sectionScore[q.section].got += q.points }
+    if (!ok) insertWrong(req.user.id, { source: 'mock', refId: q.id, section: q.section, stem: q.stem, options: JSON.parse(q.options_json || '[]'), answerIdx: q.answer, chosenIdx: chosen, analysis: q.analysis })
     review.push({ id: q.id, section: q.section, stem: q.stem, correct: ok, correctAnswer: JSON.parse(q.options_json || '[]')[q.answer], analysis: q.analysis })
   }
   // 写作评分
@@ -551,6 +553,93 @@ router.get('/profile/summary', (req, res) => {
   const mockCount = db.prepare('SELECT COUNT(*) c FROM mock_attempts WHERE user_id=?').get(req.user.id).c
   const lastMock = db.prepare('SELECT score, total, band, created_at FROM mock_attempts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
   res.json({ assessed: !!profile, profile, mockCount, lastMock, predict: EX.predict(req.user.id, req.user) })
+})
+
+// ================= 语法知识图谱 =================
+function parseNode(n) {
+  let examples = [], tags = []
+  try { examples = JSON.parse(n.examples_json || '[]') } catch {}
+  try { tags = JSON.parse(n.tags || '[]') } catch {}
+  return { id: n.id, name: n.name, category: n.category, level: n.level, summary: n.summary, examples, tags, sort: n.sort }
+}
+router.get('/grammar/graph', (req, res) => {
+  const rows = db.prepare('SELECT * FROM grammar_nodes ORDER BY sort, id').all()
+  const edges = db.prepare('SELECT child_id, parent_id, relation FROM grammar_edges').all()
+  const nodes = rows.map(parseNode)
+  const categories = [...new Set(nodes.map((n) => n.category))]
+  res.json({ nodes, edges, categories })
+})
+router.get('/grammar/:id', (req, res) => {
+  const n = db.prepare('SELECT * FROM grammar_nodes WHERE id=?').get(req.params.id)
+  if (!n) return res.status(404).json({ error: '语法点不存在' })
+  const prereq = db.prepare('SELECT p.id, p.name FROM grammar_edges e JOIN grammar_nodes p ON p.id=e.parent_id WHERE e.child_id=?').all(n.id)
+  const next = db.prepare('SELECT c.id, c.name FROM grammar_edges e JOIN grammar_nodes c ON c.id=e.child_id WHERE e.parent_id=?').all(n.id)
+  res.json({ node: { ...parseNode(n), content: n.content }, prereq, next })
+})
+
+// ================= 错题本 =================
+const KP_OF = { vocab: '词汇辨析', reading: '阅读理解', writing: '写作', grammar: '语法' }
+function insertWrong(uid, { source, refId, section, stem, options, answerIdx, chosenIdx, analysis }) {
+  const kp = KP_OF[section] || '综合'
+  db.prepare(`INSERT INTO wrong_questions (user_id, source, ref_id, section, knowledge_point, stem, options_json, answer_idx, chosen_idx, analysis)
+    VALUES (?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT (user_id, source, ref_id) DO UPDATE SET chosen_idx=EXCLUDED.chosen_idx, resolved=0, retry_correct=0`)
+    .run(uid, source, refId, section, kp, stem, JSON.stringify(options || []), answerIdx, (chosenIdx === undefined || Number.isNaN(chosenIdx)) ? null : chosenIdx, analysis || '')
+}
+router.get('/wrong/list', (req, res) => {
+  const where = ['user_id=?']; const args = [req.user.id]
+  if (req.query.section) { where.push('section=?'); args.push(req.query.section) }
+  if (req.query.knowledge) { where.push('knowledge_point=?'); args.push(req.query.knowledge) }
+  if (req.query.unresolved === '1') where.push('resolved=0')
+  const rows = db.prepare(`SELECT * FROM wrong_questions WHERE ${where.join(' AND ')} ORDER BY resolved ASC, id DESC`).all(...args)
+  const all = db.prepare('SELECT knowledge_point, COUNT(*) c, SUM(CASE WHEN resolved=0 THEN 1 ELSE 0 END) u FROM wrong_questions WHERE user_id=? GROUP BY knowledge_point').all(req.user.id)
+  res.json({
+    items: rows.map((r) => ({ id: r.id, source: r.source, section: r.section, knowledgePoint: r.knowledge_point, stem: r.stem, options: JSON.parse(r.options_json || '[]'), answerIdx: r.answer_idx, chosenIdx: r.chosen_idx, analysis: r.analysis, resolved: !!r.resolved, retryCorrect: !!r.retry_correct, createdAt: r.created_at })),
+    stats: { total: rows.length, byKnowledge: all.map((x) => ({ knowledge: x.knowledge_point, total: x.c, unresolved: x.u })) },
+  })
+})
+router.post('/wrong/:id/resolved', (req, res) => {
+  db.prepare('UPDATE wrong_questions SET resolved=1 WHERE id=? AND user_id=?').run(req.params.id, req.user.id)
+  res.json({ ok: true })
+})
+router.post('/wrong/:id/retry', (req, res) => {
+  const w = db.prepare('SELECT * FROM wrong_questions WHERE id=? AND user_id=?').get(req.params.id, req.user.id)
+  if (!w) return res.status(404).json({ error: '错题不存在' })
+  const chosen = Number(req.body?.answer)
+  const correct = chosen === w.answer_idx
+  db.prepare('UPDATE wrong_questions SET retry_correct=?, resolved=? WHERE id=?').run(correct ? 1 : 0, correct ? 1 : w.resolved, w.id)
+  res.json({ correct, answerIdx: w.answer_idx, analysis: w.analysis })
+})
+
+// ================= 个性化推荐 =================
+const GRAMMAR_MAP = {
+  '词汇辨析': ['word-formation', 'prepositions'],
+  '阅读理解': ['long-sentence', 'attributive-clause', 'noun-clause'],
+  '写作': ['tense', 'non-finite', 'subject-verb-agreement'],
+  '语法': ['sentence-structure'],
+}
+router.get('/recommend', (req, res) => {
+  const groups = db.prepare('SELECT knowledge_point kp, COUNT(*) c FROM wrong_questions WHERE user_id=? AND resolved=0 GROUP BY knowledge_point ORDER BY c DESC').all(req.user.id)
+  const pred = EX.predict(req.user.id, req.user)
+  const nodeName = (id) => db.prepare('SELECT name FROM grammar_nodes WHERE id=?').get(id)?.name || id
+  const items = []
+  const seen = new Set()
+  const push = (it) => { const k = it.type + ':' + (it.id || it.to); if (!seen.has(k)) { seen.add(k); items.push(it) } }
+  for (const g of groups) {
+    (GRAMMAR_MAP[g.kp] || []).forEach((id) => push({ type: 'grammar', id, name: nodeName(id), reason: `错题中「${g.kp}」较多（${g.c} 题）`, to: '/grammar/' + id }))
+    if (g.kp === '词汇辨析') push({ type: 'vocab', name: '词汇复习', reason: '错题集中在词汇辨析，建议强化词义与搭配', to: '/vocab' })
+    if (g.kp === '阅读理解') push({ type: 'mock', name: '阅读专项模考', reason: '阅读错题较多，建议限时训练', to: '/mock' })
+    if (g.kp === '写作') push({ type: 'writing', name: '写作批改', reason: '写作相关错题，建议先写后对照', to: '/writing' })
+  }
+  if (!groups.length) {
+    for (const w of (pred.weak || [])) {
+      if (w.area.includes('词汇')) { push({ type: 'vocab', name: '词汇复习', reason: '词汇基线偏弱', to: '/vocab' }); push({ type: 'grammar', id: 'word-formation', name: nodeName('word-formation'), reason: '构词法有助于扩展词汇', to: '/grammar/word-formation' }) }
+      if (w.area.includes('写作')) { push({ type: 'writing', name: '写作批改', reason: '写作需加强', to: '/writing' }); push({ type: 'grammar', id: 'tense', name: nodeName('tense'), reason: '时态是写作基础', to: '/grammar/tense' }) }
+      if (w.area.includes('模考') || w.area.includes('应试')) push({ type: 'mock', name: '模考训练', reason: '应试能力待提升', to: '/mock' })
+    }
+  }
+  if (!items.length) push({ type: 'plan', name: '生成学习计划', reason: '先做能力测评/模考，获取个性化建议', to: '/plan' })
+  res.json({ items: items.slice(0, 6), wrongGroups: groups, predict: pred })
 })
 
 export default router
