@@ -5,6 +5,7 @@ import { schedule, todayStr } from '../srs.js'
 import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, gradeEtoC, hasKey } from '../ai.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
+import { antiSpam } from '../abuse.js'
 import * as EX from '../exam.js'
 
 const router = express.Router()
@@ -49,6 +50,7 @@ router.post('/user/onboarding', (req, res) => {
 
 // ---------- 词库 ----------
 const EXAM_ALIASES = { cet4: ['cet4'], cet6: ['cet6'], kaoyan: ['kaoyan'], ky: ['kaoyan'] }
+const VOCAB_SRC = { toefl: 'cet6', ielts: 'kaoyan' }
 router.get('/vocab/list', (req, res) => {
   const exam = EXAM_ALIASES[req.query.exam] || null
   const kind = req.query.kind || 'word'
@@ -78,7 +80,7 @@ function mapWord(w) {
 
 // 今日待学：到期复习 + 新词
 router.get('/vocab/due', (req, res) => {
-  const exam = (EXAM_ALIASES[req.query.exam] || ['cet4'])[0]
+  const exam = VOCAB_SRC[req.query.exam] || (EXAM_ALIASES[req.query.exam] || ['cet4'])[0]
   const kind = req.query.kind || 'word'
   const limit = Math.min(Number(req.query.limit) || 20, 60)
   const nowIso = new Date().toISOString()
@@ -152,6 +154,8 @@ router.get('/practice/writing/prompts', (req, res) => {
 })
 
 router.post('/practice/writing/grade', wrap(async (req, res) => {
+  const ab = antiSpam(req.user.id, 'writing')
+  if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
   const gate = FEAT.consumeFeature(req.user.id, 'writing')
   if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { promptId, text } = req.body || {}
@@ -191,6 +195,8 @@ function safeJson(s) { try { return JSON.parse(s) } catch { return null } }
 
 // ---------- 词连句 ----------
 router.post('/practice/sentence', wrap(async (req, res) => {
+  const ab = antiSpam(req.user.id, 'sentence')
+  if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
   const gate = FEAT.consumeFeature(req.user.id, 'sentence')
   if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { wordId, step = 'sentence', text } = req.body || {}
@@ -410,8 +416,10 @@ router.post('/member/upgrade', (req, res) => {
 
 // ================= 首次能力测评 =================
 router.get('/assessment/start', (req, res) => {
-  const exam = (EXAM_ALIASES[req.query.exam] || EXAM_ALIASES[req.user.exam_goal] || ['cet4'])[0]
-  const vocab = EX.buildVocabQuestions(exam, 15)
+  const reqExam = req.query.exam || req.user.exam_goal
+  const exam = (reqExam === 'toefl' || reqExam === 'ielts') ? reqExam : ((EXAM_ALIASES[reqExam] || ['cet4'])[0])
+  const vExam = VOCAB_SRC[exam] || exam
+  const vocab = EX.buildVocabQuestions(vExam, 15)
   if (!vocab.length) return res.status(400).json({ error: '该考试词库不足，暂无法测评' })
   const wp = db.prepare("SELECT * FROM writing_prompts WHERE exam=? ORDER BY (level='essay') DESC LIMIT 1").get(exam)
   const writing = wp ? { promptId: wp.id, chinese: wp.chinese, level: wp.level, hint: wp.hint, reference: wp.reference } : null
@@ -719,6 +727,8 @@ router.get('/practice/etoc/prompts', (req, res) => {
   res.json({ items: rows })
 })
 router.post('/practice/etoc/grade', wrap(async (req, res) => {
+  const ab = antiSpam(req.user.id, 'writing')
+  if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
   const gate = FEAT.consumeFeature(req.user.id, 'writing')
   if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { promptId, text } = req.body || {}

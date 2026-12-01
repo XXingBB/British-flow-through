@@ -10,7 +10,7 @@ const SEC_ORDER = ['vocab', 'reading', 'writing']
 export default function Mock() {
   const { user } = useAuth()
   const nav = useNavigate()
-  const [exam, setExam] = useState(user?.examGoal && ['cet4', 'cet6', 'kaoyan'].includes(user.examGoal) ? user.examGoal : 'cet4')
+  const [exam, setExam] = useState(user?.examGoal && ['cet4', 'cet6', 'kaoyan', 'toefl', 'ielts'].includes(user.examGoal) ? user.examGoal : 'cet4')
   const [list, setList] = useState<any[]>([])
   const [view, setView] = useState<'list' | 'run' | 'result'>('list')
   const [paper, setPaper] = useState<any>(null)
@@ -169,7 +169,7 @@ export default function Mock() {
         <button onClick={() => nav('/assessment')} className="btn-ghost !py-2 shrink-0">先做能力测评</button>
       </div>
       <div className="flex gap-2 overflow-x-auto no-scrollbar">
-        {['cet4', 'cet6', 'kaoyan'].map((e) => <button key={e} onClick={() => setExam(e)} className={`chip whitespace-nowrap !px-3.5 !py-2 border ${exam === e ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}`}>{EXAM_LABEL[e]}</button>)}
+        {['cet4', 'cet6', 'kaoyan', 'toefl', 'ielts'].map((e) => <button key={e} onClick={() => setExam(e)} className={`chip whitespace-nowrap !px-3.5 !py-2 border ${exam === e ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}`}>{EXAM_LABEL[e]}</button>)}
       </div>
       {loading ? <div className="py-20 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div> : (
         <div className="grid md:grid-cols-2 gap-3">

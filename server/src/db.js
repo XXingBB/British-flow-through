@@ -449,6 +449,13 @@ export function initDb() {
     reference TEXT,
     hint TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS submit_events (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    kind TEXT,
+    created_at BIGINT NOT NULL
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

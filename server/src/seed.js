@@ -125,6 +125,14 @@ const PROMPTS = [
     chinese: '题目：Write an essay of about 160-200 words based on the topic “The Impact of Artificial Intelligence on Employment”. 说明人工智能对就业的影响，并提出你的看法。',
     reference: 'Artificial intelligence is reshaping the job market in profound ways. While it may displace certain routine jobs, it also creates new positions that demand creativity and complex problem-solving. In my view, the key lies in adaptation: workers should continuously upgrade their skills, and governments should provide retraining programs. Only by embracing change can we turn the challenge of AI into an opportunity.',
     hint: '先承认影响，再提出应对，最后给出观点；注意段落衔接。' },
+  { id: 'toefl-e1', exam: 'toefl', level: 'essay',
+    chinese: '题目：Some students take a gap year before entering university to work or travel. Do you agree or disagree that this is a good idea? Write about 300 words.',
+    reference: 'Taking a gap year before university can be beneficial if it is well planned. First, working or travelling helps students understand the real world and discover what they truly want to study. Second, it develops independence and time-management skills. However, a gap year may become a waste of time without clear goals. Therefore, I believe it is a good idea only when students set specific plans, such as volunteering or learning a skill. In short, the value of a gap year depends on how deliberately it is used.',
+    hint: '托福独立写作：明确立场 + 两点理由 + 让步 + 结论。' },
+  { id: 'ielts-e1', exam: 'ielts', level: 'essay',
+    chinese: '题目：Some people think that social media does more harm than good to young people. To what extent do you agree or disagree? Write at least 250 words.',
+    reference: 'Social media has a mixed influence on young people. On the one hand, it connects them with friends and provides access to useful information. On the other hand, excessive use can harm mental health and reduce face-to-face communication. In my view, the harm outweighs the benefits when use is uncontrolled. The key is digital literacy: schools and parents should teach young people to manage their time and think critically about online content. Thus, social media is not inherently harmful; its effect depends on how wisely it is used.',
+    hint: '雅思 Task 2：就程度表态，正反论证 + 结论。' },
 ]
 
 const LISTENING = [
@@ -181,9 +189,8 @@ export function seedWords({ force = false } = {}) {
 
 export function seedPrompts() {
   initDb()
-  const n = db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c
-  if (n > 0) return { skipped: true, count: n }
-  const stmt = db.prepare('INSERT INTO writing_prompts (id, exam, level, chinese, reference, hint) VALUES (?,?,?,?,?,?)')
+  const stmt = db.prepare(`INSERT INTO writing_prompts (id, exam, level, chinese, reference, hint) VALUES (?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET exam=EXCLUDED.exam, level=EXCLUDED.level, chinese=EXCLUDED.chinese, reference=EXCLUDED.reference, hint=EXCLUDED.hint`)
   for (const p of PROMPTS) stmt.run(p.id, p.exam, p.level, p.chinese, p.reference, p.hint)
   return { count: PROMPTS.length }
 }
@@ -274,6 +281,28 @@ const MOCK_READING = {
       { stem: 'What is the real challenge according to the passage?', options: ['Technical', 'Ethical and institutional', 'Financial', 'Linguistic'], answer: 1, analysis: '最后一句 the real challenge is not technical but ethical and institutional。' },
     ],
   },
+  toefl: {
+    title: 'Urban Green Spaces',
+    passage: 'As cities grow denser, urban green spaces have become more than decoration. Parks, rooftop gardens and tree-lined streets help lower temperatures, absorb rainwater and filter dust, reducing the burden on urban infrastructure. Beyond the physical benefits, access to greenery is linked to better mental health: studies report lower stress and improved concentration among residents who live near parks. Yet green spaces are not equally distributed. Wealthier districts often enjoy abundant parks, while poorer neighborhoods may have few safe outdoor areas. Planners increasingly argue that green space should be treated as basic infrastructure rather than a luxury. Doing so requires long-term funding and careful design, but the social and environmental returns can be substantial.',
+    questions: [
+      { stem: 'According to the passage, urban green spaces can help ______.', options: ['increase traffic', 'lower temperatures and absorb rainwater', 'raise housing prices only', 'replace public transport'], answer: 1, analysis: '文中 lower temperatures, absorb rainwater and filter dust。' },
+      { stem: 'What mental benefit is mentioned?', options: ['Higher income', 'Lower stress and improved concentration', 'Faster reading', 'Better eyesight'], answer: 1, analysis: 'lower stress and improved concentration。' },
+      { stem: 'What problem does the passage point out?', options: ['Green spaces are too cheap', 'Green spaces are not equally distributed', 'Too many parks', 'People dislike parks'], answer: 1, analysis: 'green spaces are not equally distributed。' },
+      { stem: 'What do planners argue?', options: ['Green space is a luxury', 'Green space should be treated as basic infrastructure', 'Parks should be removed', 'Only rich districts need parks'], answer: 1, analysis: 'green space should be treated as basic infrastructure。' },
+      { stem: 'What is needed to treat green space as infrastructure?', options: ['Less funding', 'Long-term funding and careful design', 'Fewer trees', 'More cars'], answer: 1, analysis: 'requires long-term funding and careful design。' },
+    ],
+  },
+  ielts: {
+    title: 'The Rise of Remote Work',
+    passage: 'Remote work, once a rare arrangement, has become common in many industries. Supporters emphasize its flexibility: employees save commuting time, and companies can hire talent from anywhere. This can reduce costs and broaden the pool of candidates. However, remote work also brings challenges. Without face-to-face contact, team communication may become less spontaneous, and new employees can feel isolated. Managers must therefore develop new ways to build trust and culture at a distance. Some organizations adopt a hybrid model, combining office days with remote work, to balance flexibility and collaboration. The debate suggests that remote work is not simply good or bad; its success depends on clear communication, appropriate tools and a supportive management style.',
+    questions: [
+      { stem: 'What advantage of remote work is mentioned?', options: ['Longer commuting', 'Saving commuting time', 'Fewer employees', 'Higher office rent'], answer: 1, analysis: 'employees save commuting time。' },
+      { stem: 'What challenge does remote work bring to new employees?', options: ['Higher salary', 'Feeling isolated', 'More travel', 'Shorter hours'], answer: 1, analysis: 'new employees can feel isolated。' },
+      { stem: 'What model do some organizations adopt?', options: ['Only remote', 'Only office', 'A hybrid model', 'No meetings'], answer: 2, analysis: 'a hybrid model。' },
+      { stem: 'What must managers develop?', options: ['New ways to build trust and culture', 'Stricter rules', 'Bigger offices', 'Longer hours'], answer: 0, analysis: 'new ways to build trust and culture at a distance。' },
+      { stem: 'What does the passage conclude about remote work?', options: ['It is always good', 'It is always bad', 'Its success depends on communication and management', 'It should be banned'], answer: 2, analysis: 'its success depends on clear communication, appropriate tools and a supportive management style。' },
+    ],
+  },
 }
 
 function seedMock() {
@@ -281,36 +310,34 @@ function seedMock() {
     ['cet4', '大学英语四级 全真模拟卷（一）', 'CET-4', 60],
     ['cet6', '大学英语六级 全真模拟卷（一）', 'CET-6', 70],
     ['kaoyan', '考研英语 全真模拟卷（一）', '考研', 80],
+    ['toefl', 'TOEFL 全真模拟卷（一）', 'TOEFL', 90],
+    ['ielts', 'IELTS 全真模拟卷（一）', 'IELTS', 90],
   ]
-  const n = db.prepare('SELECT COUNT(*) c FROM mock_papers').get().c
-  if (n > 0) {
-    // 已存在则补齐阅读原文
-    for (const [exam] of papers) {
-      const rd = MOCK_READING[exam]
-      if (rd) db.prepare('UPDATE mock_papers SET reading_passage=? WHERE id=?').run(rd.passage, `mock-${exam}-1`)
-    }
-    return { skipped: true, count: n }
-  }
-  let created = 0
+  // toefl/ielts 无独立词表，借用六级/考研词库出词汇题
+  const VOCAB_SRC = { toefl: 'cet6', ielts: 'kaoyan' }
   const insPaper = db.prepare('INSERT INTO mock_papers (id, exam, title, level, duration_min, intro, writing_prompt, writing_reference, reading_passage, total_points) VALUES (?,?,?,?,?,?,?,?,?,100)')
   const insQ = db.prepare('INSERT INTO mock_questions (id, paper_id, section, ord, type, stem, options_json, answer, analysis, points) VALUES (?,?,?,?,?,?,?,?,?,?)')
+  let created = 0, updated = 0
   for (const [exam, title, level, dur] of papers) {
     const pid = `mock-${exam}-1`
-    const wp = db.prepare("SELECT * FROM writing_prompts WHERE exam=? ORDER BY (level='essay') DESC LIMIT 1").get(exam)
     const rd = MOCK_READING[exam]
+    const exists = db.prepare('SELECT id FROM mock_papers WHERE id=?').get(pid)
+    if (exists) {
+      if (rd) db.prepare('UPDATE mock_papers SET reading_passage=? WHERE id=?').run(rd.passage, pid)
+      updated++
+      continue
+    }
+    const wp = db.prepare("SELECT * FROM writing_prompts WHERE exam=? ORDER BY (level='essay') DESC LIMIT 1").get(exam)
     insPaper.run(pid, exam, title, level, dur,
       '本卷为平台原创模拟试卷，含词汇、阅读与写作三部分，用于能力诊断与分数预测（非官方真题）。',
       wp?.chinese || '', wp?.reference || '', rd?.passage || '')
-    // 词汇 10 题 x 4 分
-    const vq = buildVocabQuestions(exam, 10)
+    const vq = buildVocabQuestions(VOCAB_SRC[exam] || exam, 10)
     vq.forEach((q, i) => insQ.run(`${pid}-v${i}`, pid, 'vocab', i, 'vocab', q.stem, JSON.stringify(q.options), q.answer, q.analysis, 4))
-    // 阅读 5 题 x 8 分
-    rd.questions.forEach((q, i) => insQ.run(`${pid}-r${i}`, pid, 'reading', i, 'reading', q.stem, JSON.stringify(q.options), q.answer, q.analysis, 8))
-    // 写作 1 题 x 20 分
+    if (rd) rd.questions.forEach((q, i) => insQ.run(`${pid}-r${i}`, pid, 'reading', i, 'reading', q.stem, JSON.stringify(q.options), q.answer, q.analysis, 8))
     insQ.run(`${pid}-w0`, pid, 'writing', 0, 'writing', wp?.chinese || '写一篇短文', '[]', null, '', 20)
     created++
   }
-  return { created, papers: created }
+  return { created, updated, papers: created }
 }
 
 export function ensureAdmin() {
