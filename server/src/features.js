@@ -7,7 +7,7 @@ export const FEATURES = {
   writing: { key: 'writing', name: '写作 AI 批改', unit: '次', freeMonthly: 5, memberMonthly: 60, costPoints: 10, icon: 'pen' },
   sentence: { key: 'sentence', name: '词连句 AI 批改', unit: '次', freeMonthly: 10, memberMonthly: 300, costPoints: 3, icon: 'layers' },
   speaking: { key: 'speaking', name: '口语陪练反馈', unit: '次', freeMonthly: 3, memberMonthly: 60, costPoints: 8, icon: 'bot' },
-  coach: { key: 'coach', name: 'AI 教练对话', unit: '条', freeMonthly: 20, memberMonthly: 600, costPoints: 2, icon: 'sparkles' },
+  coach: { key: 'coach', name: 'AI-BFT对话', unit: '条', freeMonthly: 20, memberMonthly: 600, costPoints: 2, icon: 'sparkles' },
   plan: { key: 'plan', name: 'AI 学习规划', unit: '次', freeMonthly: 1, memberMonthly: 20, costPoints: 5, icon: 'target' },
 }
 
@@ -16,15 +16,15 @@ export function monthStr() {
 }
 
 export function getUsage(userId, feature) {
-  const r = db.prepare('SELECT count FROM feature_usage WHERE user_id=? AND feature=? AND month=?')
+  const r = db.prepare('SELECT "count" FROM feature_usage WHERE user_id=? AND feature=? AND month=?')
     .get(userId, feature, monthStr())
   return r?.count || 0
 }
 
 function incUsage(userId, feature) {
   const m = monthStr()
-  db.prepare(`INSERT INTO feature_usage (user_id, feature, month, count) VALUES (?,?,?,1)
-    ON CONFLICT(user_id,feature,month) DO UPDATE SET count = count + 1`).run(userId, feature, m)
+  db.prepare(`INSERT INTO feature_usage (user_id, feature, month, "count") VALUES (?,?,?,1)
+    ON CONFLICT(user_id,feature,month) DO UPDATE SET "count" = feature_usage."count" + 1`).run(userId, feature, m)
 }
 
 export function featureStatus(userId, feature) {

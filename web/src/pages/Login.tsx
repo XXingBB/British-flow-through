@@ -56,7 +56,7 @@ export default function Login() {
           <BrandMark size={44} className="shrink-0" />
           <div>
             <div className="font-extrabold text-lg">British Flow Through</div>
-            <div className="text-white/60 text-xs tracking-wide">英语学习平台 · AI 教练驱动</div>
+            <div className="text-white/60 text-xs tracking-wide">英语学习平台 · AI-BFT驱动</div>
           </div>
         </div>
         <div className="relative max-w-md">

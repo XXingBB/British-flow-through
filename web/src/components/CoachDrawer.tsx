@@ -8,7 +8,7 @@ const QUICK = ['帮我制定本周学习计划', '“词连句”怎么练最有
 
 export default function CoachDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: 'assistant', content: '你好，我是你的 AI 英语教练 👋 关于词汇、写作、口语、学习规划，都可以问我。' },
+    { role: 'assistant', content: '你好，我是你的 AI-BFT 👋 关于词汇、写作、口语、学习规划，都可以问我。' },
   ])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,7 +43,7 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100">
           <div className="w-9 h-9 rounded-xl bg-brand-600 text-white grid place-items-center"><Icon name="bot" className="w-5 h-5" /></div>
           <div className="flex-1">
-            <div className="font-bold text-slate-900 leading-tight">AI 教练</div>
+            <div className="font-bold text-slate-900 leading-tight">AI-BFT</div>
             <div className="text-[11px] text-emerald-500 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />随时为你答疑</div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400"><Icon name="x" /></button>

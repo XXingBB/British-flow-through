@@ -17,12 +17,12 @@ const STEPS = [
   { n: '03', t: '看见提升', d: '能力雷达、学习趋势、模考分档，弱项自动定位。' },
 ]
 const PRICING = {
-  free: ['写作批改 5 次/月', '词连句批改 10 次/月', '口语反馈 3 次/月', 'AI 教练 20 条/月', 'AI 规划 1 次/月', '超额可用积分按次抵扣'],
-  member: ['写作批改 60 次/月', '词连句批改 300 次/月', '口语反馈 60 次/月', 'AI 教练 600 条/月', 'AI 规划 20 次/月', '全部真题库 · 三套口音 · 积分加速'],
+  free: ['写作批改 5 次/月', '词连句批改 10 次/月', '口语反馈 3 次/月', 'AI-BFT 20 条/月', 'AI 规划 1 次/月', '超额可用积分按次抵扣'],
+  member: ['写作批改 60 次/月', '词连句批改 300 次/月', '口语反馈 60 次/月', 'AI-BFT 600 条/月', 'AI 规划 20 次/月', '全部真题库 · 三套口音 · 积分加速'],
 }
 const FAQ = [
   ['积分怎么获得、怎么消耗？', '每日打卡、词汇复习、写作批改、词连句、口语陪练等学习行为都可获得积分（每日上限 300）。当某项 AI 功能用完当月额度后，会按次消耗积分（如写作批改 10 积分/次），页面会清晰显示剩余额度和消耗价格。'],
-  ['会员是无限量吗？', '不是。会员按每种功能「一个月（约 30 天）」的配额发放，例如写作批改 60 次/月、口语反馈 60 次/月、AI 教练 600 条/月，避免资源被过度消耗；超出后同样可用积分按次抵扣。'],
+  ['会员是无限量吗？', '不是。会员按每种功能「一个月（约 30 天）」的配额发放，例如写作批改 60 次/月、口语反馈 60 次/月、AI-BFT 600 条/月，避免资源被过度消耗；超出后同样可用积分按次抵扣。'],
   ['支持手机、平板和电脑吗？', '支持。平台是一套响应式 Web + PWA，手机可「添加到主屏幕」当 App 使用，平板与电脑自动切换为宽屏布局。'],
   ['数据安全吗？', '写作与练习数据仅用于你的个性化学习分析，账号通过邮箱验证码注册，密码加密存储。'],
 ]
@@ -109,7 +109,7 @@ export default function Landing() {
           <div>
             <span className="chip bg-white text-brand-600 mb-3">学员专区</span>
             <h2 className="text-2xl md:text-3xl font-extrabold text-slate-900">已是学员？继续你的学习</h2>
-            <p className="text-slate-500 mt-2 leading-relaxed">登录后立即回到学习台，继续上次的进度、今日任务与 AI 教练。</p>
+            <p className="text-slate-500 mt-2 leading-relaxed">登录后立即回到学习台，继续上次的进度、今日任务与 AI-BFT。</p>
             <div className="flex flex-wrap gap-3 mt-5">
               <Link to="/login" className="btn-primary !px-5 !py-2.5">进入学习台 <Icon name="arrow" className="w-4 h-4" /></Link>
               <a href="#features" className="btn-ghost !px-5 !py-2.5">了解功能</a>
@@ -209,7 +209,7 @@ export default function Landing() {
         <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-indigo-800 text-white p-10 md:p-14 text-center relative overflow-hidden">
           <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
           <h2 className="text-3xl font-extrabold relative">今天就开始，把英语学成能用的能力</h2>
-          <p className="text-white/70 mt-3 relative">注册即送免费额度，AI 教练带你一步步进阶。</p>
+          <p className="text-white/70 mt-3 relative">注册即送免费额度，AI-BFT带你一步步进阶。</p>
           <Link to="/login" className="btn bg-white text-brand-700 hover:bg-white/90 !px-7 !py-3 text-base mt-6 relative">免费注册体验 <Icon name="arrow" className="w-4 h-4" /></Link>
         </div>
       </section>

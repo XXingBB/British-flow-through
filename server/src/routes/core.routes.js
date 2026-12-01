@@ -276,7 +276,7 @@ router.get('/stats/daily', (req, res) => {
   res.json({ items: rows.reverse() })
 })
 
-// ---------- AI 教练 ----------
+// ---------- AI-BFT ----------
 router.post('/coach/chat', wrap(async (req, res) => {
   const gate = FEAT.consumeFeature(req.user.id, 'coach')
   if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
@@ -697,7 +697,7 @@ function ensureWrongReminders(uid) {
   const recent = db.prepare("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND type='wrong_review' AND created_at > to_char(now() - interval '1 day','YYYY-MM-DD HH24:MI:SS')").get(uid).c
   if (Number(recent) > 0) return
   db.prepare('INSERT INTO notifications (user_id, type, title, content, link) VALUES (?,?,?,?,?)')
-    .run(uid, 'wrong_review', 'AI 教练 · 错题重测提醒', `你有 ${old} 道错题已超过 3 天未复习，建议去错题本重测巩固。`, '/wrong')
+    .run(uid, 'wrong_review', 'AI-BFT · 错题重测提醒', `你有 ${old} 道错题已超过 3 天未复习，建议去错题本重测巩固。`, '/wrong')
 }
 router.get('/notifications', (req, res) => {
   ensureWrongReminders(req.user.id)

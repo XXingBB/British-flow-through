@@ -183,7 +183,7 @@ export default function Rewards() {
             <li className="flex justify-between"><span>写作 AI 批改</span><span className="text-rose-500 font-semibold">-10 / 次</span></li>
             <li className="flex justify-between"><span>词连句 AI 批改</span><span className="text-rose-500 font-semibold">-3 / 次</span></li>
             <li className="flex justify-between"><span>口语陪练反馈</span><span className="text-rose-500 font-semibold">-8 / 次</span></li>
-            <li className="flex justify-between"><span>AI 教练对话</span><span className="text-rose-500 font-semibold">-2 / 条</span></li>
+            <li className="flex justify-between"><span>AI-BFT对话</span><span className="text-rose-500 font-semibold">-2 / 条</span></li>
             <li className="flex justify-between"><span>AI 学习规划</span><span className="text-rose-500 font-semibold">-5 / 次</span></li>
           </ul>
         </div>

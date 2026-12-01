@@ -101,7 +101,7 @@ export default function Settings() {
           </div>
         </div>
         {!sys?.aiEnabled && (
-          <p className="text-xs text-slate-400 mt-3">提示：在 <code className="bg-slate-100 px-1 rounded">.env</code> 中配置 <code className="bg-slate-100 px-1 rounded">DEEPSEEK_API_KEY</code> 后，写作批改与 AI 教练将切换为真正的 DeepSeek 大模型。</p>
+          <p className="text-xs text-slate-400 mt-3">提示：在 <code className="bg-slate-100 px-1 rounded">.env</code> 中配置 <code className="bg-slate-100 px-1 rounded">DEEPSEEK_API_KEY</code> 后，写作批改与 AI-BFT将切换为真正的 DeepSeek 大模型。</p>
         )}
       </div>
 

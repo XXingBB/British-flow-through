@@ -15,7 +15,7 @@ router.get('/overview', (req, res) => {
   const onboarded = db.prepare('SELECT COUNT(*) c FROM users WHERE onboarded=1').get().c
   const activeToday = db.prepare('SELECT COUNT(DISTINCT user_id) c FROM daily_stats WHERE date=?').get(today).c
   const aiToday = db.prepare('SELECT COALESCE(SUM(ai_calls),0) c FROM daily_stats WHERE date=?').get(today).c
-  const aiMonth = db.prepare('SELECT COALESCE(SUM(count),0) c FROM feature_usage WHERE month=?').get(month).c
+  const aiMonth = db.prepare('SELECT COALESCE(SUM("count"),0) c FROM feature_usage WHERE month=?').get(month).c
   const pointsIssued = db.prepare('SELECT COALESCE(SUM(total_earned),0) c FROM user_points').get().c
   const pointsBalance = db.prepare('SELECT COALESCE(SUM(balance),0) c FROM user_points').get().c
   const members = db.prepare("SELECT COUNT(*) c FROM memberships WHERE tier='member' AND expires_at > ?").get(new Date().toISOString()).c
@@ -24,7 +24,7 @@ router.get('/overview', (req, res) => {
   const listening = db.prepare('SELECT COUNT(*) c FROM listening_items').get().c
   const prompts = db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c
 
-  const usageRows = db.prepare('SELECT feature, COALESCE(SUM(count),0) c FROM feature_usage WHERE month=? GROUP BY feature').all(month)
+  const usageRows = db.prepare('SELECT feature, COALESCE(SUM("count"),0) c FROM feature_usage WHERE month=? GROUP BY feature').all(month)
   const usageMap = Object.fromEntries(usageRows.map((r) => [r.feature, r.c]))
   const featureUsage = Object.keys(FEATURES).map((k) => ({ feature: k, name: FEATURES[k].name, costPoints: FEATURES[k].costPoints, total: usageMap[k] || 0 }))
 

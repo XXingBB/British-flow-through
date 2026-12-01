@@ -52,7 +52,7 @@ export default function Dashboard() {
     { icon: 'bot', title: '口语陪练', desc: 'AI 考官对话', to: '/speaking', tone: 'bg-rose-50 text-rose-500' },
     { icon: 'target', title: '学习规划', desc: plan ? '本周计划已生成' : '生成一周计划', to: '/plan', tone: 'bg-sky-50 text-sky-600' },
     { icon: 'flame', title: '积分激励', desc: '打卡 · 赚分 · 兑换', to: '/rewards', tone: 'bg-orange-50 text-orange-500' },
-    { icon: 'sparkles', title: 'AI 教练', desc: '随时答疑 · 规划', action: 'coach', tone: 'bg-indigo-50 text-indigo-600' },
+    { icon: 'sparkles', title: 'AI-BFT', desc: '随时答疑 · 规划', action: 'coach', tone: 'bg-indigo-50 text-indigo-600' },
   ]
 
   return (

@@ -38,7 +38,7 @@ function Logo({ compact }: { compact?: boolean }) {
       {!compact && (
         <div className="leading-tight">
           <div className="font-extrabold text-slate-900 text-[15px]">British Flow Through</div>
-          <div className="text-[10.5px] text-slate-400 tracking-wide">英语学习平台 · AI 教练</div>
+          <div className="text-[10.5px] text-slate-400 tracking-wide">英语学习平台 · AI-BFT</div>
         </div>
       )}
     </div>
@@ -121,7 +121,7 @@ export default function Layout() {
         </div>
       </nav>
 
-      {/* AI 教练悬浮入口 */}
+      {/* AI-BFT悬浮入口 */}
       <button onClick={() => setCoachOpen(true)}
         className="fixed z-40 right-4 md:right-6 bottom-20 md:bottom-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/30 grid place-items-center animate-floaty active:scale-95">
         <Icon name="bot" className="w-7 h-7" />

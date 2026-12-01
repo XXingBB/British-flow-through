@@ -87,7 +87,7 @@ export default function Onboarding() {
                 </div>
                 <div className="rounded-xl bg-brand-50 text-brand-700 text-sm p-4 flex items-start gap-2">
                   <Icon name="sparkles" className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>AI 教练会结合你的目标与当前词汇掌握度，动态调整每日学习任务。</span>
+                  <span>AI-BFT会结合你的目标与当前词汇掌握度，动态调整每日学习任务。</span>
                 </div>
               </div>
             </div>

@@ -179,7 +179,7 @@ function ruleGradeSentence({ word, step, text }) {
   }
 }
 
-// ---------------- AI 教练 答疑 ----------------
+// ---------------- AI-BFT 答疑 ----------------
 export async function coachChat({ messages, profile }) {
   if (hasKey()) {
     try {
