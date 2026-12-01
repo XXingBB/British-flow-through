@@ -2,7 +2,8 @@ import express from 'express'
 import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
-import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, gradeEtoC, hasKey } from '../ai.js'
+import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, gradeEtoC, grammarCheck, hasKey } from '../ai.js'
+import { coachReply, dictLookup, kbSearch } from '../agent.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
 import { antiSpam } from '../abuse.js'
@@ -293,11 +294,27 @@ router.post('/coach/chat', wrap(async (req, res) => {
   const lastUser = [...clean].reverse().find((m) => m.role === 'user')
   if (lastUser) db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'user', lastUser.content)
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
-  const { reply, source } = await coachChat({ messages: clean, profile })
+  const { reply, source, tool } = await coachReply({ messages: clean, profile, userId: req.user.id })
   db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'assistant', reply)
   bumpDaily(req.user.id, 'ai_calls', 1)
-  res.json({ reply, source, aiEnabled: hasKey(), charged: gate.charged, usage: gate.usage })
+  res.json({ reply, source, tool: tool || null, aiEnabled: hasKey(), charged: gate.charged, usage: gate.usage })
 }))
+
+// Agent 工具：词典 / 语法 / 知识库
+router.get('/tools/dict', (req, res) => {
+  const d = dictLookup(req.query.word || req.query.q)
+  if (!d) return res.status(404).json({ error: '未收录该词' })
+  res.json({ word: d })
+})
+router.post('/tools/grammar', wrap(async (req, res) => {
+  const text = String(req.body?.text || '').slice(0, 2000)
+  if (!text.trim()) return res.status(400).json({ error: '请输入英文句子' })
+  const g = await grammarCheck({ text })
+  res.json({ result: g })
+}))
+router.get('/kb/search', (req, res) => {
+  res.json({ items: kbSearch(req.query.q || '', 5) })
+})
 
 router.get('/coach/history', (req, res) => {
   const rows = db.prepare('SELECT role, content, created_at FROM coach_messages WHERE user_id=? ORDER BY id DESC LIMIT 40').all(req.user.id)

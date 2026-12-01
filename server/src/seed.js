@@ -207,7 +207,8 @@ export function ensureSeed() {
   const g = seedGrammar()
   const e2c = seedE2C()
   const wm = seedWordMeta()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm }
+  const kb = seedKb()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb }
 }
 
 const E2C_PROMPTS = [
@@ -230,8 +231,7 @@ export function seedE2C() {
   return { count: E2C_PROMPTS.length }
 }
 
-export function seedWordMeta() {
-  initDb()
+export function seedWordMeta() {  initDb()
   const n = Number(db.prepare('SELECT COUNT(*) c FROM word_meta').get().c)
   if (n > 0) return { skipped: true, count: n }
   let data
@@ -389,4 +389,29 @@ export function seedSiteContent() {
   const stmt = db.prepare('INSERT INTO site_content (slot, title, content, link, sort) VALUES (?,?,?,?,?)')
   for (const s of SITE_SEED) stmt.run(s.slot, s.title, s.content, s.link, s.sort)
   return { count: SITE_SEED.length }
+}
+
+const KB_SEED = [
+  { id: 'kb-vocab', category: '词汇', question: '单词总是记不住怎么办？', answer: '不要孤立背单词：先记 1 个真题/权威例句，再用它造 1 个句子（词连句），配合 SM-2 间隔复习（今天-明天-3天-7天）。每天 20 个比一次背 100 个更有效。', keywords: '单词,记不住,背单词,记忆,遗忘' },
+  { id: 'kb-writing', category: '写作', question: '写作怎么提分？', answer: '先自己写，再用 AI 批改对照参考译文，逐句找差距；把好用的搭配与句型记进个人语料库；考研写作关注四档评分，优先解决切题与结构，再打磨词汇与语法。', keywords: '写作,作文,提分,批改,翻译' },
+  { id: 'kb-speaking', category: '口语', question: '口语发音不标准怎么练？', answer: '每天跟读 3 分钟：先听（可选英/美/澳音），再模仿语调与连读，最后用跟读评分检查准确度；先求流利再求准确，录音回听效果最好。', keywords: '口语,发音,跟读,语调,连读' },
+  { id: 'kb-listening', category: '听力', question: '听力听不懂怎么办？', answer: '精听 + 跟读：第一遍抓主旨，第二遍听细节并做笔记，第三遍跟读模仿。可切换英/美/澳口音与 0.75–1.2 倍速，逐步适应真实语速。', keywords: '听力,听不懂,精听,速记,口音' },
+  { id: 'kb-kaoyan', category: '考研', question: '考研长难句怎么突破？', answer: '先找主谓宾主干，再剥离定语从句/状语/插入语，最后还原非谓语。配合「语法知识图谱」的长难句节点与英译汉批改，逐句对照参考译文。', keywords: '考研,长难句,语法,翻译,阅读' },
+  { id: 'kb-grammar', category: '语法', question: '时态和从句总是搞混？', answer: '先建立框架：时态看「时间+体貌」，从句看「引导词+成分」。去语法图谱按「前置→进阶」顺序学习，每个节点做完专项练习，错题会自动进错题本。', keywords: '语法,时态,从句,虚拟,倒装' },
+  { id: 'kb-sentence', category: '词连句', question: '词连句怎么用？', answer: '词 → 短语 → 句子 → 段落逐步输出，AI 会逐步反馈。建议用当天新学的词造句，系统会把你的输出沉淀到「个人语料库」。', keywords: '词连句,造句,输出,语料' },
+  { id: 'kb-wrong', category: '错题', question: '错题本怎么复习？', answer: '模考/测评/语法练习的错题会自动按知识点归类；建议对超 3 天未复习的错题进行「重测」，答对会自动标记掌握，并按艾宾浩斯节奏安排下次复习。', keywords: '错题,错题本,重测,复习,知识点' },
+  { id: 'kb-mock', category: '模考', question: '模考和分数预测怎么用？', answer: '模考含词汇/阅读/写作三部分并自动判分；分数预测综合词汇、模考与写作三项给出目标达成度与短板建议。建议每周 1 次全真限时模考。', keywords: '模考,预测,分数,真题,限时' },
+  { id: 'kb-score', category: '评分', question: 'AI 批改的档位/分数可信吗？', answer: '批改按官方维度（如考研四档：16–20/11–15/6–10/0–5）给出档位与差距，并提供逐句批注与升档建议；AI 与规则双通道，最终以持续练习趋势为准。', keywords: '评分,档位,四档,可信,分数' },
+  { id: 'kb-plan', category: '规划', question: '如何制定学习计划？', answer: '在「学习规划」生成一周计划，系统会结合目标考试、词汇掌握与写作水平安排每日 30–60 分钟任务；也可把个性化推荐一键写入计划。', keywords: '计划,规划,时间,安排,任务' },
+  { id: 'kb-accent', category: '听力', question: '英音、美音、澳音怎么选？', answer: '按目标选择：雅思偏英音、托福偏美音、考研以英音为主；建议主听一种、泛听多种，避免只适应单一发音。', keywords: '口音,英音,美音,澳音,发音' },
+  { id: 'kb-member', category: '平台', question: '额度和积分怎么算？', answer: '各功能有免费月度额度，超出后可用积分兑换；完成每日任务、打卡、写作等可获得积分。会员可提升额度。', keywords: '额度,积分,会员,兑换,次数' },
+  { id: 'kb-etoc', category: '翻译', question: '英译汉怎么练？', answer: '在「英译汉」选择题目，先不看参考译文独立翻译，提交后系统区分【理解偏差】与【表达问题】、定位语法难点，并按考研 10 分制四档评档。', keywords: '英译汉,翻译,理解偏差,表达,考研' },
+]
+
+export function seedKb() {
+  initDb()
+  const stmt = db.prepare(`INSERT INTO kb_articles (id, category, question, answer, keywords, sort) VALUES (?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET category=EXCLUDED.category, question=EXCLUDED.question, answer=EXCLUDED.answer, keywords=EXCLUDED.keywords, sort=EXCLUDED.sort`)
+  KB_SEED.forEach((k, i) => stmt.run(k.id, k.category, k.question, k.answer, k.keywords, i))
+  return { count: KB_SEED.length }
 }

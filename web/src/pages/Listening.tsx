@@ -7,6 +7,8 @@ const EXAMS = ['cet4', 'cet6', 'kaoyan']
 const ACCENTS = [
   { key: 'uk', name: '英式', lang: 'en-GB', flag: '🇬🇧' },
   { key: 'us', name: '美式', lang: 'en-US', flag: '🇺🇸' },
+  { key: 'au', name: '澳式', lang: 'en-AU', flag: '🇦🇺' },
+  { key: 'in', name: '印度', lang: 'en-IN', flag: '🇮🇳' },
   { key: 'std', name: '标准', lang: 'en', flag: '🌐' },
 ]
 const RATES = [0.75, 0.9, 1.0, 1.2]

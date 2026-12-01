@@ -469,6 +469,15 @@ export function initDb() {
     cefr TEXT,
     topic TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS kb_articles (
+    id TEXT PRIMARY KEY,
+    category TEXT,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    keywords TEXT,
+    sort INTEGER DEFAULT 0
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

@@ -62,6 +62,17 @@ export default function Vocab() {
     try { setMeta(await api.get('/words/' + cur.id)) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
   }
 
+  function speakWord(e: any) {
+    e.stopPropagation()
+    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持发音', 'err')
+    const u = new SpeechSynthesisUtterance(cur.word)
+    const voices = window.speechSynthesis.getVoices()
+    const v = voices.find((x) => x.lang === 'en-GB') || voices.find((x) => x.lang.startsWith('en'))
+    if (v) u.voice = v
+    u.rate = 0.95
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
+  }
+
   const finished = !loading && items.length > 0 && idx >= items.length
   const progress = items.length ? Math.round((idx / items.length) * 100) : 0
 
@@ -120,6 +131,7 @@ export default function Vocab() {
                 <div className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight text-center break-all">{cur.word}</div>
                 {cur.phonetic && <div className="text-slate-400 mt-3 text-lg">/{cur.phonetic.replace(/^\/|\/$/g, '')}/</div>}
                 {cur.pos && <div className="text-brand-500 font-semibold mt-1">{cur.pos}</div>}
+                <button onClick={speakWord} className="btn-ghost mt-3 !py-1.5 !px-3 text-xs">🔊 发音</button>
                 <div className="mt-8 text-xs text-slate-300 flex items-center gap-1"><Icon name="arrow" className="w-3.5 h-3.5 rotate-90" />点击卡片查看释义</div>
               </div>
               {/* 背面 */}

@@ -203,11 +203,11 @@ function ruleGradeSentence({ word, step, text }) {
 }
 
 // ---------------- AI-BFT 答疑 ----------------
-export async function coachChat({ messages, profile }) {
+export async function coachChat({ messages, profile, context }) {
   if (hasKey()) {
     try {
       const sys = `你是"British Flow Through"平台的 AI 英语学习教练，耐心、专业、鼓励式。用中文回答，必要时给英文例句。
-学生画像：${profile ? JSON.stringify(profile) : '暂无'}。回答简洁分点，不超过 250 字。`
+学生画像：${profile ? JSON.stringify(profile) : '暂无'}。${context ? '\n可用上下文与参考（可据此回答，不要逐字照搬）：' + context : ''}回答简洁分点，不超过 260 字。`
       const raw = await chatCompletion([{ role: 'system', content: sys }, ...messages], { temperature: 0.6, maxTokens: 900 })
       if (raw) return { reply: raw, source: 'ai' }
     } catch (e) {
@@ -216,6 +216,31 @@ export async function coachChat({ messages, profile }) {
   }
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
   return { reply: fallbackCoach(last), source: 'rule' }
+}
+
+// ---------------- 语法检查工具 ----------------
+export async function grammarCheck({ text }) {
+  if (!text || text.trim().length < 2) return { issues: [], corrected: text || '', overall: '请输入需要检查的英文', source: 'rule' }
+  if (hasKey()) {
+    try {
+      const sys = `你是英语语法检查助手。检查学生英文的语法错误，输出 JSON：
+{"corrected":"修订后的句子","issues":[{"original":"错误片段","type":"主谓一致|时态|冠词|介词|搭配|其他","suggestion":"修改建议"}]}
+只输出 JSON。`
+      const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: text }], { json: true, temperature: 0.2, maxTokens: 600 })
+      const parsed = parseJson(raw)
+      if (parsed && Array.isArray(parsed.issues)) return { ...parsed, overall: `发现 ${parsed.issues.length} 处语法问题`, source: 'ai' }
+    } catch (e) { console.warn('[ai] grammar fallback:', e.message) }
+  }
+  return { ...ruleGrammarCheck(text), source: 'rule' }
+}
+
+function ruleGrammarCheck(text) {
+  const issues = []
+  if (/\b(he|she|it)\s+go\b/i.test(text)) issues.push({ original: 'he/she/it go', type: '主谓一致', suggestion: '第三人称单数用 goes' })
+  if (/\b(he|she|it)\s+have\b/i.test(text)) issues.push({ original: 'he/she/it have', type: '主谓一致', suggestion: '用 has' })
+  if (/\ba\s+[aeiou]/i.test(text)) issues.push({ original: 'a + 元音开头', type: '冠词', suggestion: '用 an' })
+  if (/\b(I|we|they)\s+is\b/i.test(text)) issues.push({ original: 'I/we/they is', type: '主谓一致', suggestion: '用 are/am' })
+  return { corrected: text, issues, overall: issues.length ? `发现 ${issues.length} 处可改进` : '未发现明显语法错误（规则检查）' }
 }
 
 function fallbackCoach(q) {  const tips = []

@@ -4,7 +4,7 @@ import { Icon, Spinner } from './ui'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
-const QUICK = ['帮我制定本周学习计划', '“词连句”怎么练最有效？', '考研英语作文怎么提分？', '推荐几个高频写作句型']
+const QUICK = ['帮我制定本周学习计划', '考研英语作文怎么提分？', '查词典 preferable', '语法检查 She go to school yesterday']
 
 export default function CoachDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([
