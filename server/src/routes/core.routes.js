@@ -815,7 +815,7 @@ router.get('/words/:id', (req, res) => {
 // ================= 学习社区 / 小组 / 排行榜 =================
 router.get('/community/feed', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 20, 50)
-  const rows = db.prepare('SELECT p.*, u.nickname, u.email FROM community_posts p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC LIMIT ?').all(limit)
+  const rows = db.prepare('SELECT p.*, u.nickname, u.email FROM community_posts p JOIN users u ON u.id=p.user_id WHERE COALESCE(p.hidden,0)=0 ORDER BY p.id DESC LIMIT ?').all(limit)
   const liked = new Set(db.prepare('SELECT post_id FROM post_likes WHERE user_id=?').all(req.user.id).map((r) => r.post_id))
   res.json({ items: rows.map((r) => ({ id: r.id, userId: r.user_id, nickname: r.nickname || String(r.email).split('@')[0], content: r.content, likes: r.likes, liked: liked.has(r.id), mine: r.user_id === req.user.id, createdAt: r.created_at })) })
 })

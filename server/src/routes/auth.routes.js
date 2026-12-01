@@ -4,6 +4,7 @@ import { db } from '../db.js'
 import config from '../config.js'
 import { sendCodeEmail, smtpConfigured } from '../mailer.js'
 import * as RW from '../rewards.js'
+import { ipOf } from '../geo.js'
 import {
   signAccess, issueRefresh, rotateRefresh, revokeRefresh, setRefreshCookie,
   sanitizeUser, requireAuth,
@@ -68,6 +69,7 @@ router.post('/register', (req, res) => {
   const info = db.prepare('INSERT INTO users (email, password_hash, nickname, email_verified) VALUES (?,?,?,1)')
     .run(email, hash, nickname || email.split('@')[0])
   db.prepare('UPDATE email_codes SET used = 1 WHERE id = ?').run(rec.id)
+  try { const ip = ipOf(req); db.prepare("UPDATE users SET register_ip=?, last_ip=?, last_login_at=to_char(now(),'YYYY-MM-DD HH24:MI:SS') WHERE id=?").run(ip, ip, info.lastInsertRowid) } catch {}
 
   // 邀请码：绑定邀请人并发放奖励
   if (inviteCode) {
@@ -94,6 +96,7 @@ router.post('/login', (req, res) => {
   }
   const accessToken = signAccess(user)
   setRefreshCookie(res, issueRefresh(user.id))
+  try { const ip = ipOf(req); db.prepare("UPDATE users SET last_ip=?, last_login_at=to_char(now(),'YYYY-MM-DD HH24:MI:SS') WHERE id=?").run(ip, user.id) } catch {}
   res.json({ user: sanitizeUser(user), accessToken })
 })
 

@@ -552,6 +552,16 @@ export function initDb() {
     note TEXT,
     created_at TEXT DEFAULT ${DEF}
   );
+
+  CREATE TABLE IF NOT EXISTS visit_stats (
+    ip TEXT PRIMARY KEY,
+    country TEXT,
+    region TEXT,
+    hits INTEGER DEFAULT 0,
+    user_id INTEGER,
+    first_seen TEXT DEFAULT ${DEF},
+    last_seen TEXT DEFAULT ${DEF}
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
@@ -566,6 +576,10 @@ export function initDb() {
   ensureColumn('users', 'invite_code', 'TEXT')
   ensureColumn('users', 'invited_by', 'INTEGER')
   ensureColumn('words', 'dataset_id', 'TEXT')
+  ensureColumn('users', 'last_ip', 'TEXT')
+  ensureColumn('users', 'last_login_at', 'TEXT')
+  ensureColumn('users', 'register_ip', 'TEXT')
+  ensureColumn('community_posts', 'hidden', 'INTEGER DEFAULT 0')
 
   return db
 }

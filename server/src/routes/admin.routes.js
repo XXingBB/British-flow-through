@@ -4,43 +4,72 @@ import { requireAuth, requireAdmin } from '../auth.js'
 import { FEATURES, monthStr } from '../features.js'
 import { getMembership, getPoints } from '../rewards.js'
 import { todayStr } from '../srs.js'
+import bcrypt from 'bcryptjs'
+import { regionOf } from '../geo.js'
 
 const router = express.Router()
 router.use(requireAuth, requireAdmin)
 
-router.get('/overview', (req, res) => {
+router.get('/overview', async (req, res) => {
   const today = todayStr()
   const month = monthStr()
-  const users = db.prepare('SELECT COUNT(*) c FROM users').get().c
-  const onboarded = db.prepare('SELECT COUNT(*) c FROM users WHERE onboarded=1').get().c
-  const activeToday = db.prepare('SELECT COUNT(DISTINCT user_id) c FROM daily_stats WHERE date=?').get(today).c
-  const aiToday = db.prepare('SELECT COALESCE(SUM(ai_calls),0) c FROM daily_stats WHERE date=?').get(today).c
-  const aiMonth = db.prepare('SELECT COALESCE(SUM("count"),0) c FROM feature_usage WHERE month=?').get(month).c
-  const pointsIssued = db.prepare('SELECT COALESCE(SUM(total_earned),0) c FROM user_points').get().c
-  const pointsBalance = db.prepare('SELECT COALESCE(SUM(balance),0) c FROM user_points').get().c
-  const members = db.prepare("SELECT COUNT(*) c FROM memberships WHERE tier='member' AND expires_at > ?").get(new Date().toISOString()).c
-
-  const words = db.prepare('SELECT COUNT(*) c FROM words').get().c
-  const listening = db.prepare('SELECT COUNT(*) c FROM listening_items').get().c
-  const prompts = db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c
+  const users = Number(db.prepare('SELECT COUNT(*) c FROM users').get().c)
+  const onboarded = Number(db.prepare('SELECT COUNT(*) c FROM users WHERE onboarded=1').get().c)
+  const activeToday = Number(db.prepare('SELECT COUNT(DISTINCT user_id) c FROM daily_stats WHERE date=?').get(today).c)
+  const aiToday = Number(db.prepare('SELECT COALESCE(SUM(ai_calls),0) c FROM daily_stats WHERE date=?').get(today).c)
+  const aiMonth = Number(db.prepare('SELECT COALESCE(SUM("count"),0) c FROM feature_usage WHERE month=?').get(month).c)
+  const pointsIssued = Number(db.prepare('SELECT COALESCE(SUM(total_earned),0) c FROM user_points').get().c)
+  const pointsBalance = Number(db.prepare('SELECT COALESCE(SUM(balance),0) c FROM user_points').get().c)
+  const members = Number(db.prepare("SELECT COUNT(*) c FROM memberships WHERE tier='member' AND expires_at > ?").get(new Date().toISOString()).c)
+  const words = Number(db.prepare('SELECT COUNT(*) c FROM words').get().c)
+  const listening = Number(db.prepare('SELECT COUNT(*) c FROM listening_items').get().c)
+  const prompts = Number(db.prepare('SELECT COUNT(*) c FROM writing_prompts').get().c)
 
   const usageRows = db.prepare('SELECT feature, COALESCE(SUM("count"),0) c FROM feature_usage WHERE month=? GROUP BY feature').all(month)
   const usageMap = Object.fromEntries(usageRows.map((r) => [r.feature, r.c]))
-  const featureUsage = Object.keys(FEATURES).map((k) => ({ feature: k, name: FEATURES[k].name, costPoints: FEATURES[k].costPoints, total: usageMap[k] || 0 }))
+  const featureUsage = Object.keys(FEATURES).map((k) => ({ feature: k, name: FEATURES[k].name, costPoints: FEATURES[k].costPoints, total: Number(usageMap[k] || 0) }))
 
-  // 近 14 天 AI 调用
   const trend = []
   for (let i = 13; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i)
     const ds = todayStr(d)
     const row = db.prepare('SELECT COALESCE(SUM(ai_calls),0) c, COALESCE(SUM(writings),0) w, COALESCE(SUM(sentences),0) s FROM daily_stats WHERE date=?').get(ds)
-    trend.push({ date: ds, ai: row.c, writings: row.w, sentences: row.s })
+    trend.push({ date: ds, ai: Number(row.c), writings: Number(row.w), sentences: Number(row.s) })
   }
+
+  // 用户画像
+  const byExam = db.prepare("SELECT exam_goal exam, COUNT(*) c FROM users WHERE exam_goal IS NOT NULL AND exam_goal!='' GROUP BY exam_goal ORDER BY c DESC").all().map((r) => ({ exam: r.exam, c: Number(r.c) }))
+  const cefr = db.prepare("SELECT COALESCE(cefr,'未测评') cefr, COUNT(*) c FROM user_profile GROUP BY COALESCE(cefr,'未测评') ORDER BY c DESC").all().map((r) => ({ cefr: r.cefr, c: Number(r.c) }))
+  const newUsers7 = Number(db.prepare("SELECT COUNT(*) c FROM users WHERE created_at >= to_char(now() - interval '7 days','YYYY-MM-DD HH24:MI:SS')").get().c)
+  const assessed = Number(db.prepare('SELECT COUNT(*) c FROM user_profile').get().c)
+  const mockUsers = Number(db.prepare('SELECT COUNT(DISTINCT user_id) c FROM mock_attempts').get().c)
+  const active7 = Number(db.prepare('SELECT COUNT(DISTINCT user_id) c FROM daily_stats WHERE date >= ?').get(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)).c)
+  const tested = Number(db.prepare('SELECT COUNT(*) c FROM assessment_sessions').get().c)
+
+  // IP / 地区统计
+  const vrows = db.prepare('SELECT ip, hits, last_seen, country, region FROM visit_stats ORDER BY hits DESC LIMIT 8').all()
+  const regionItems = []
+  for (const v of vrows) {
+    let reg = v.region
+    if (!reg) { const g = await regionOf(v.ip); reg = g.region; try { db.prepare('UPDATE visit_stats SET region=?, country=? WHERE ip=?').run(g.region, g.country, v.ip) } catch {} }
+    regionItems.push({ ip: v.ip, region: reg || '未知', hits: Number(v.hits), lastSeen: v.last_seen })
+  }
+  const uniqueIps = Number(db.prepare('SELECT COUNT(*) c FROM visit_stats').get().c)
+  const totalVisits = Number(db.prepare('SELECT COALESCE(SUM(hits),0) c FROM visit_stats').get().c)
+
+  // 社区
+  const posts = Number(db.prepare('SELECT COUNT(*) c FROM community_posts').get().c)
+  const likes = Number(db.prepare('SELECT COALESCE(SUM(likes),0) c FROM community_posts').get().c)
+  const todayPosts = Number(db.prepare("SELECT COUNT(*) c FROM community_posts WHERE created_at >= to_char(now() - interval '1 day','YYYY-MM-DD HH24:MI:SS')").get().c)
+  const topPosters = db.prepare('SELECT u.id,u.nickname,u.email,COUNT(p.id) c FROM community_posts p JOIN users u ON u.id=p.user_id GROUP BY u.id,u.nickname,u.email ORDER BY c DESC LIMIT 5').all().map((r) => ({ name: r.nickname || String(r.email).split('@')[0], c: Number(r.c) }))
 
   res.json({
     kpi: { users, onboarded, activeToday, aiToday, aiMonth, pointsIssued, pointsBalance, members, revenueMock: members * 29 },
     content: { words, listening, prompts },
     featureUsage, trend, month,
+    persona: { byExam, cefr, newUsers7, funnel: { registered: users, onboarded, assessed, mock: mockUsers, active7, tested } },
+    region: { items: regionItems, uniqueIps, totalVisits },
+    community: { posts, likes, todayPosts, topPosters },
   })
 })
 
@@ -72,6 +101,64 @@ router.post('/users/:id/role', (req, res) => {
   if (!u) return res.status(404).json({ error: '用户不存在' })
   db.prepare('UPDATE users SET role=? WHERE id=?').run(role, req.params.id)
   res.json({ ok: true, role })
+})
+
+router.get('/users/:id', async (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)
+  if (!u) return res.status(404).json({ error: '用户不存在' })
+  const pts = getPoints(u.id); const mem = getMembership(u.id)
+  const learned = Number(db.prepare("SELECT COUNT(*) c FROM user_word_progress WHERE user_id=? AND status!='new'").get(u.id).c)
+  const due = Number(db.prepare("SELECT COUNT(*) c FROM user_word_progress WHERE user_id=? AND status!='mastered' AND due_at<=?").get(u.id, new Date().toISOString()).c)
+  const wrong = Number(db.prepare('SELECT COUNT(*) c FROM wrong_questions WHERE user_id=? AND resolved=0').get(u.id).c)
+  const mockBest = Number(db.prepare('SELECT COALESCE(MAX(score*100.0/NULLIF(total,0)),0) b FROM mock_attempts WHERE user_id=?').get(u.id).b)
+  const profile = db.prepare('SELECT * FROM user_profile WHERE user_id=?').get(u.id) || null
+  const invited = Number(db.prepare('SELECT COUNT(*) c FROM invite_records WHERE inviter_id=?').get(u.id).c)
+  let region = null; if (u.last_ip) region = await regionOf(u.last_ip)
+  const activity = db.prepare('SELECT date, minutes, words_learned, writings, sentences, ai_calls FROM daily_stats WHERE user_id=? ORDER BY date DESC LIMIT 7').all(u.id)
+  res.json({
+    user: { id: u.id, email: u.email, nickname: u.nickname, role: u.role || 'user', examGoal: u.exam_goal, targetScore: u.target_score, examDate: u.exam_date, onboarded: !!u.onboarded, createdAt: u.created_at, lastIp: u.last_ip, lastLoginAt: u.last_login_at, registerIp: u.register_ip, region: region ? region.region : '', country: region ? region.country : '', points: pts.balance, totalEarned: pts.totalEarned, member: mem.tier, memberExpires: mem.expiresAt, learned, due, wrong, mockBest: Math.round(mockBest), invited },
+    profile, activity,
+  })
+})
+
+router.post('/users', (req, res) => {
+  const { email, password, nickname = '', examGoal = '', targetScore = '', role = 'user' } = req.body || {}
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) return res.status(400).json({ error: '邮箱格式不正确' })
+  if (!password || String(password).length < 6) return res.status(400).json({ error: '密码至少 6 位' })
+  if (db.prepare('SELECT id FROM users WHERE email=?').get(email)) return res.status(409).json({ error: '邮箱已存在' })
+  const hash = bcrypt.hashSync(password, 10)
+  const info = db.prepare("INSERT INTO users (email,password_hash,nickname,email_verified,exam_goal,target_score,role,onboarded) VALUES (?,?,?,1,?,?,?,1)")
+    .run(email, hash, nickname || String(email).split('@')[0], examGoal, targetScore, role === 'admin' ? 'admin' : 'user')
+  res.json({ ok: true, id: info.lastInsertRowid })
+})
+
+router.put('/users/:id', (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)
+  if (!u) return res.status(404).json({ error: '用户不存在' })
+  const b = req.body || {}
+  const nickname = b.nickname !== undefined ? b.nickname : u.nickname
+  const examGoal = b.examGoal !== undefined ? b.examGoal : u.exam_goal
+  const targetScore = b.targetScore !== undefined ? b.targetScore : u.target_score
+  const examDate = b.examDate !== undefined ? b.examDate : u.exam_date
+  const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : (u.role || 'user')
+  db.prepare('UPDATE users SET nickname=?, exam_goal=?, target_score=?, exam_date=?, role=? WHERE id=?').run(nickname, examGoal, targetScore, examDate, role, req.params.id)
+  res.json({ ok: true })
+})
+
+router.delete('/users/:id', (req, res) => {
+  const id = Number(req.params.id)
+  if (id === Number(req.user.id)) return res.status(400).json({ error: '不能删除当前登录账号' })
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(id)
+  if (!u) return res.status(404).json({ error: '用户不存在' })
+  if (u.role === 'admin') {
+    const admins = Number(db.prepare("SELECT COUNT(*) c FROM users WHERE role='admin'").get().c)
+    if (admins <= 1) return res.status(400).json({ error: '至少保留一个管理员' })
+  }
+  const tables = ['user_word_progress', 'review_logs', 'daily_stats', 'writing_submissions', 'sentence_submissions', 'coach_messages', 'user_plans', 'speaking_sessions', 'user_points', 'point_logs', 'checkins', 'memberships', 'redeem_logs', 'user_bonus', 'feature_usage', 'user_profile', 'assessment_sessions', 'mock_attempts', 'wrong_questions', 'notifications', 'community_posts', 'post_likes', 'group_members', 'pack_word_status']
+  for (const t of tables) { try { db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(id) } catch {} }
+  try { db.prepare('DELETE FROM invite_records WHERE inviter_id=? OR invitee_id=?').run(id, id) } catch {}
+  db.prepare('DELETE FROM users WHERE id=?').run(id)
+  res.json({ ok: true })
 })
 
 router.get('/content', (req, res) => {
@@ -255,6 +342,29 @@ router.post('/datasets/import', (req, res) => {
   db.prepare("INSERT INTO word_datasets (id, name, filename, format, exam, word_count, note) VALUES (?,?,?,?,?,?,?)")
     .run(dsId, String(name).trim(), filename, fmt, exam, ok, `导入 ${ok} 条，跳过 ${skipped} 条`)
   res.json({ ok: true, id: dsId, imported: ok, skipped, errors: errs })
+})
+
+// ---------- 社区帖子管理 ----------
+router.get('/posts', (req, res) => {
+  const q = (req.query.q || '').trim()
+  const limit = Math.min(Number(req.query.limit) || 50, 100)
+  const where = q ? 'WHERE p.content LIKE ? OR u.nickname LIKE ? OR u.email LIKE ?' : ''
+  const args = q ? [`%${q}%`, `%${q}%`, `%${q}%`] : []
+  const items = db.prepare(`SELECT p.*, u.nickname, u.email FROM community_posts p JOIN users u ON u.id=p.user_id ${where} ORDER BY p.id DESC LIMIT ?`).all(...args, limit)
+    .map((p) => ({ id: p.id, content: p.content, likes: Number(p.likes), hidden: !!p.hidden, createdAt: p.created_at, author: p.nickname || String(p.email).split('@')[0], email: p.email, userId: p.user_id }))
+  res.json({ items, total: Number(db.prepare('SELECT COUNT(*) c FROM community_posts').get().c) })
+})
+router.post('/posts/:id/hide', (req, res) => {
+  const p = db.prepare('SELECT * FROM community_posts WHERE id=?').get(req.params.id)
+  if (!p) return res.status(404).json({ error: '帖子不存在' })
+  db.prepare('UPDATE community_posts SET hidden = 1 - COALESCE(hidden,0) WHERE id=?').run(req.params.id)
+  const r = db.prepare('SELECT hidden FROM community_posts WHERE id=?').get(req.params.id)
+  res.json({ ok: true, hidden: !!r.hidden })
+})
+router.delete('/posts/:id', (req, res) => {
+  db.prepare('DELETE FROM community_posts WHERE id=?').run(req.params.id)
+  db.prepare('DELETE FROM post_likes WHERE post_id=?').run(req.params.id)
+  res.json({ ok: true })
 })
 
 // ---------- 官网内容管理 ----------

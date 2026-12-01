@@ -11,6 +11,7 @@ import coreRoutes from './routes/core.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
+import { ipOf } from './geo.js'
 
 initDb()
 export const seed = ensureSeed()
@@ -23,6 +24,19 @@ export function createApp({ adminMode = false } = {}) {
   app.use(cors({ origin: true, credentials: true }))
   app.use(express.json({ limit: '20mb' }))
   app.use(cookieParser())
+
+  // 访问统计：采集 IP（供后台地区统计）
+  app.use((req, res, next) => {
+    try {
+      if (req.path.startsWith('/api') && req.path !== '/api/health') {
+        const ip = ipOf(req)
+        if (ip && ip !== 'unknown') {
+          db.prepare("INSERT INTO visit_stats (ip, hits, first_seen, last_seen) VALUES (?, 1, to_char(now(),'YYYY-MM-DD HH24:MI:SS'), to_char(now(),'YYYY-MM-DD HH24:MI:SS')) ON CONFLICT (ip) DO UPDATE SET hits = visit_stats.hits + 1, last_seen = to_char(now(),'YYYY-MM-DD HH24:MI:SS')").run(ip)
+        }
+      }
+    } catch (e) {}
+    next()
+  })
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, service: 'british-flow-through', aiEnabled: hasKey(), smtp: smtpConfigured(), seed })
