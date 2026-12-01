@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Radar, StatCard, ProgressRing, Spinner } from '../components/ui'
 
 export default function Stats() {
   const { user } = useAuth()
+  const nav = useNavigate()
   const [ov, setOv] = useState<any>(null)
+  const [pred, setPred] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  useEffect(() => { api.get('/stats/overview').then(setOv).catch(() => {}).finally(() => setLoading(false)) }, [])
+  useEffect(() => {
+    api.get('/stats/overview').then(setOv).catch(() => {}).finally(() => setLoading(false))
+    api.get('/predict').then(setPred).catch(() => {})
+  }, [])
 
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
   if (!ov) return null
@@ -26,6 +32,24 @@ export default function Stats() {
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">学习数据看板</h1>
         <p className="muted mt-0.5">六维能力画像 · 学习趋势 · 词汇掌握度</p>
+      </div>
+
+      <div className="card p-5 bg-gradient-to-br from-brand-600 to-indigo-800 text-white border-0 relative overflow-hidden">
+        <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-white/70 text-sm">分数预测 · {EXAM_LABEL[user?.examGoal || 'cet4']}</div>
+            <div className="text-4xl font-extrabold mt-1">{pred?.predictedScore || '待测评'}</div>
+            <div className="text-white/70 text-xs mt-1">信度 {pred?.confidence || '低'}{pred?.target != null && <> · 目标 {pred.target}{pred.gap != null && <> · <b className={pred.gap >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{pred.gap >= 0 ? '超出' : '还差'} {Math.abs(pred.gap)}</b></>}</>}</div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center min-w-[240px]">
+            {[['词汇', pred?.factors?.vocabPct], ['模考', pred?.factors?.mockAvg], ['写作', pred?.factors?.writingAvg]].map(([k, v]: any) => (
+              <div key={k} className="rounded-xl bg-white/10 px-2 py-2"><div className="text-white/60 text-[11px]">{k}</div><div className="text-lg font-extrabold">{v == null ? '—' : v}</div></div>
+            ))}
+          </div>
+        </div>
+        {!pred?.hasAssessment && <button onClick={() => nav('/assessment')} className="relative btn bg-white text-brand-700 hover:bg-white/90 !py-2 mt-4">先做能力测评 →</button>}
+        {pred?.weak?.length > 0 && <div className="relative flex flex-wrap gap-2 mt-3">{pred.weak.map((w: any) => <button key={w.area} onClick={() => nav(w.to)} className="chip bg-white/15 text-white">{w.area} <span className="opacity-70">{w.pct}</span> · 去练 →</button>)}</div>}
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

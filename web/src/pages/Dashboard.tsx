@@ -16,11 +16,14 @@ export default function Dashboard() {
   const nav = useNavigate()
   const [ov, setOv] = useState<Overview | null>(null)
   const [plan, setPlan] = useState<any>(null)
+  const [assessed, setAssessed] = useState<boolean | null>(null)
+  const [pred, setPred] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     api.get<Overview>('/stats/overview').then(setOv).catch(() => {}).finally(() => setLoading(false))
     api.get('/plan/current').then((d) => setPlan(d.plan)).catch(() => {})
+    api.get('/profile/summary').then((d) => { setAssessed(d.assessed); setPred(d.predict) }).catch(() => {})
   }, [])
 
   const today = ov?.last14?.[ov.last14.length - 1]
@@ -31,6 +34,8 @@ export default function Dashboard() {
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
 
   const quick = [
+    { icon: 'target', title: '能力测评', desc: assessed ? '已生成画像' : '快速测评', to: '/assessment', tone: 'bg-sky-50 text-sky-600' },
+    { icon: 'chart', title: '模考', desc: '全真模拟 · 判分', to: '/mock', tone: 'bg-rose-50 text-rose-500' },
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },
@@ -56,6 +61,24 @@ export default function Dashboard() {
         </div>
         <button onClick={() => nav('/writing')} className="btn-primary hidden sm:inline-flex"><Icon name="pen" className="w-4 h-4" /> 开始今日写作</button>
       </div>
+
+      {assessed === false && (
+        <div className="card p-4 md:p-5 flex items-center gap-4 bg-gradient-to-r from-amber-50 to-white border-amber-100 animate-fade-up">
+          <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 grid place-items-center shrink-0"><Icon name="target" /></div>
+          <div className="flex-1 min-w-0">
+            <div className="font-bold text-slate-900">完成首次能力测评，开启个性化学习</div>
+            <div className="text-xs text-slate-500 mt-0.5">约 5–8 分钟，生成 CEFR 与词汇量估计，驱动学习计划与分数预测</div>
+          </div>
+          <button onClick={() => nav('/assessment')} className="btn-primary !py-2 shrink-0">开始测评</button>
+        </div>
+      )}
+      {assessed && pred && (
+        <div className="card p-3.5 flex items-center gap-3 text-sm">
+          <span className="chip bg-brand-50 text-brand-600 shrink-0">分数预测</span>
+          <span className="text-slate-500">当前预测 <b className="text-slate-900">{pred.predictedScore}</b> · 信度 {pred.confidence}{pred.gap != null && <> · 距目标 <b className={pred.gap >= 0 ? 'text-emerald-600' : 'text-rose-500'}>{pred.gap >= 0 ? '超出' : '还差'} {Math.abs(pred.gap)}</b></>}</span>
+          <Link to="/stats" className="ml-auto text-xs text-brand-600 font-semibold shrink-0">详情</Link>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-5">
         {/* 左：主区 */}

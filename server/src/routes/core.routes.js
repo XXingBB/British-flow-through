@@ -5,6 +5,7 @@ import { schedule, todayStr } from '../srs.js'
 import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, hasKey } from '../ai.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
+import * as EX from '../exam.js'
 
 const router = express.Router()
 router.use(requireAuth)
@@ -405,6 +406,151 @@ router.post('/member/upgrade', (req, res) => {
   const days = Number(req.body?.days) || 30
   const member = RW.upgradeMembership(req.user.id, days)
   res.json({ ok: true, member, message: `已开通 ${days} 天会员（演示，未接入真实支付）` })
+})
+
+// ================= 首次能力测评 =================
+router.get('/assessment/start', (req, res) => {
+  const exam = (EXAM_ALIASES[req.query.exam] || EXAM_ALIASES[req.user.exam_goal] || ['cet4'])[0]
+  const vocab = EX.buildVocabQuestions(exam, 15)
+  if (!vocab.length) return res.status(400).json({ error: '该考试词库不足，暂无法测评' })
+  const wp = db.prepare("SELECT * FROM writing_prompts WHERE exam=? ORDER BY (level='essay') DESC LIMIT 1").get(exam)
+  const writing = wp ? { promptId: wp.id, chinese: wp.chinese, level: wp.level, hint: wp.hint, reference: wp.reference } : null
+  const payload = { vocab, writing }
+  const info = db.prepare('INSERT INTO assessment_sessions (user_id, exam, questions_json, submitted) VALUES (?,?,?,0)')
+    .run(req.user.id, exam, JSON.stringify(payload))
+  res.json({
+    sessionId: info.lastInsertRowid, exam,
+    vocab: vocab.map((q) => ({ id: q.id, stem: q.stem, word: q.word, options: q.options })),
+    writing: writing ? { chinese: writing.chinese, level: writing.level, hint: writing.hint } : null,
+    totalVocab: vocab.length,
+  })
+})
+
+router.post('/assessment/submit', wrap(async (req, res) => {
+  const { sessionId, answers = [], writingText = '' } = req.body || {}
+  const s = db.prepare('SELECT * FROM assessment_sessions WHERE id=? AND user_id=?').get(sessionId, req.user.id)
+  if (!s) return res.status(404).json({ error: '测评会话不存在' })
+  if (s.submitted) return res.status(400).json({ error: '该测评已提交' })
+  const payload = JSON.parse(s.questions_json || '{}')
+  const vocab = payload.vocab || []
+  let correct = 0
+  const review = vocab.map((q, i) => {
+    const ok = Number(answers[i]) === q.answer
+    if (ok) correct++
+    return { stem: q.stem, correct: ok, answer: q.options[q.answer], analysis: q.analysis }
+  })
+  const vocabPct = vocab.length ? Math.round((correct / vocab.length) * 100) : 0
+
+  let writingScore = null; let writingFeedback = null
+  if (payload.writing && writingText && writingText.trim().length >= 5) {
+    const g = await gradeWriting({ chinese: payload.writing.chinese, reference: payload.writing.reference, userText: writingText, exam: s.exam, level: payload.writing.level || 'paragraph' })
+    writingScore = g.score
+    writingFeedback = { score: g.score, level: g.level, overall: g.overall, source: g.source }
+    bumpDaily(req.user.id, 'ai_calls', 1)
+  }
+  const baseline = writingScore != null ? 0.7 * vocabPct + 0.3 * writingScore : vocabPct
+  const vocabEstimate = Math.round(2000 + (vocabPct / 100) * 8000)
+  const cefr = EX.cefrFromPct(baseline)
+  EX.saveProfile(req.user.id, { vocab_estimate: vocabEstimate, cefr, baseline_pct: Math.round(baseline * 10) / 10, assessed_at: new Date().toISOString() })
+
+  const weak = []
+  if (vocabPct < 65) weak.push({ area: '词汇', pct: vocabPct, to: '/vocab' })
+  if (writingScore != null && writingScore < 75) weak.push({ area: '写作', pct: writingScore, to: '/writing' })
+  const result = {
+    vocab: { correct, total: vocab.length, pct: vocabPct }, review,
+    writing: writingFeedback, baselinePct: Math.round(baseline * 10) / 10, vocabEstimate, cefr,
+    weak, advice: weak.length ? `建议优先补强：${weak.map((w) => w.area).join('、')}，可从对应模块开始。` : '基础不错，建议通过模考检验应试能力。',
+  }
+  db.prepare('UPDATE assessment_sessions SET submitted=1, result_json=? WHERE id=?').run(JSON.stringify(result), s.id)
+  res.json({ result, predict: EX.predict(req.user.id, req.user) })
+}))
+
+// ================= 模考 / 题库 =================
+router.get('/mock/list', (req, res) => {
+  const exam = req.query.exam
+  const rows = exam
+    ? db.prepare('SELECT * FROM mock_papers WHERE exam=? ORDER BY id').all(exam)
+    : db.prepare('SELECT * FROM mock_papers ORDER BY exam, id').all()
+  const items = rows.map((p) => ({
+    id: p.id, exam: p.exam, title: p.title, level: p.level, durationMin: p.duration_min, intro: p.intro,
+    questionCount: db.prepare('SELECT COUNT(*) c FROM mock_questions WHERE paper_id=?').get(p.id).c,
+    totalPoints: p.total_points,
+  }))
+  const attempts = db.prepare('SELECT paper_id, MAX(score*100.0/NULLIF(total,0)) best FROM mock_attempts WHERE user_id=? GROUP BY paper_id').all(req.user.id)
+  const bestMap = Object.fromEntries(attempts.map((a) => [a.paper_id, Math.round(a.best)]))
+  items.forEach((it) => { it.bestPct = bestMap[it.id] ?? null })
+  res.json({ items })
+})
+
+router.get('/mock/:id', (req, res) => {
+  const p = db.prepare('SELECT * FROM mock_papers WHERE id=?').get(req.params.id)
+  if (!p) return res.status(404).json({ error: '试卷不存在' })
+  const qs = db.prepare('SELECT * FROM mock_questions WHERE paper_id=? ORDER BY section, ord').all(p.id)
+  const questions = qs.map((q) => ({
+    id: q.id, section: q.section, type: q.type, stem: q.stem,
+    options: JSON.parse(q.options_json || '[]'), points: q.points,
+  }))
+  const sections = {}
+  questions.forEach((q) => { sections[q.section] = (sections[q.section] || 0) + q.points })
+  res.json({ paper: { id: p.id, exam: p.exam, title: p.title, level: p.level, durationMin: p.duration_min, intro: p.intro, writingPrompt: p.writing_prompt, readingPassage: p.reading_passage, totalPoints: p.total_points, sections }, questions })
+})
+
+router.post('/mock/:id/submit', wrap(async (req, res) => {
+  const p = db.prepare('SELECT * FROM mock_papers WHERE id=?').get(req.params.id)
+  if (!p) return res.status(404).json({ error: '试卷不存在' })
+  const answers = req.body?.answers || {}
+  const writingText = req.body?.writingText || ''
+  const qs = db.prepare('SELECT * FROM mock_questions WHERE paper_id=? ORDER BY section, ord').all(p.id)
+
+  let score = 0; let total = 0
+  const sectionScore = {}
+  const review = []
+  for (const q of qs) {
+    total += q.points
+    sectionScore[q.section] = sectionScore[q.section] || { got: 0, total: 0 }
+    sectionScore[q.section].total += q.points
+    if (q.type === 'writing') continue
+    const chosen = Number(answers[q.id])
+    const ok = chosen === q.answer
+    if (ok) { score += q.points; sectionScore[q.section].got += q.points }
+    review.push({ id: q.id, section: q.section, stem: q.stem, correct: ok, correctAnswer: JSON.parse(q.options_json || '[]')[q.answer], analysis: q.analysis })
+  }
+  // 写作评分
+  let writingFeedback = null
+  const wq = qs.find((q) => q.type === 'writing')
+  if (wq && writingText && writingText.trim().length >= 5) {
+    const g = await gradeWriting({ chinese: wq.stem, reference: p.writing_reference, userText: writingText, exam: p.exam, level: 'paragraph' })
+    const wpts = Math.round((g.score / 100) * wq.points)
+    score += wpts
+    sectionScore.writing = sectionScore.writing || { got: 0, total: wq.points }
+    sectionScore.writing.got += wpts
+    writingFeedback = { score: g.score, level: g.level, overall: g.overall, advice: g.improvements, source: g.source }
+    bumpDaily(req.user.id, 'ai_calls', 1)
+  }
+  const pct = total ? Math.round((score / total) * 1000) / 10 : 0
+  const band = EX.bandFor(p.exam, pct)
+  const weak = Object.entries(sectionScore).map(([k, v]) => ({ section: k, pct: v.total ? Math.round((v.got / v.total) * 100) : 0 })).filter((x) => x.pct < 65)
+  db.prepare('INSERT INTO mock_attempts (user_id, paper_id, answers_json, writing_text, score, total, section_json, band, weak_json) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(req.user.id, p.id, JSON.stringify(answers), writingText, score, total, JSON.stringify(sectionScore), band.display, JSON.stringify(weak))
+  bumpDaily(req.user.id, 'sentences', 1, 2)
+  res.json({ result: { score, total, pct, band: band.display, pass: band.pass, sections: sectionScore, weak, review, writing: writingFeedback }, predict: EX.predict(req.user.id, req.user) })
+}))
+
+router.get('/mock/attempts', (req, res) => {
+  const rows = db.prepare('SELECT * FROM mock_attempts WHERE user_id=? ORDER BY id DESC LIMIT 10').all(req.user.id)
+  res.json({ items: rows.map((r) => ({ id: r.id, paperId: r.paper_id, score: r.score, total: r.total, pct: r.total ? Math.round((r.score / r.total) * 100) : 0, band: r.band, createdAt: r.created_at })) })
+})
+
+// ================= 能力画像 / 分数预测 =================
+router.get('/predict', (req, res) => {
+  res.json(EX.predict(req.user.id, req.user))
+})
+
+router.get('/profile/summary', (req, res) => {
+  const profile = EX.getProfile(req.user.id)
+  const mockCount = db.prepare('SELECT COUNT(*) c FROM mock_attempts WHERE user_id=?').get(req.user.id).c
+  const lastMock = db.prepare('SELECT score, total, band, created_at FROM mock_attempts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
+  res.json({ assessed: !!profile, profile, mockCount, lastMock, predict: EX.predict(req.user.id, req.user) })
 })
 
 export default router

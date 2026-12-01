@@ -236,6 +236,66 @@ export function initDb() {
     active INTEGER DEFAULT 1,
     updated_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS user_profile (
+    user_id INTEGER PRIMARY KEY,
+    vocab_estimate INTEGER,
+    cefr TEXT,
+    baseline_pct REAL,
+    assessed_at TEXT,
+    predicted_score REAL,
+    predicted_band TEXT,
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS assessment_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    exam TEXT,
+    questions_json TEXT,
+    submitted INTEGER DEFAULT 0,
+    result_json TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS mock_papers (
+    id TEXT PRIMARY KEY,
+    exam TEXT,
+    title TEXT,
+    level TEXT,
+    duration_min INTEGER,
+    intro TEXT,
+    writing_prompt TEXT,
+    writing_reference TEXT,
+    total_points REAL DEFAULT 100
+  );
+
+  CREATE TABLE IF NOT EXISTS mock_questions (
+    id TEXT PRIMARY KEY,
+    paper_id TEXT,
+    section TEXT,
+    ord INTEGER,
+    type TEXT,
+    stem TEXT,
+    options_json TEXT,
+    answer INTEGER,
+    analysis TEXT,
+    points REAL
+  );
+
+  CREATE TABLE IF NOT EXISTS mock_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    paper_id TEXT,
+    answers_json TEXT,
+    writing_text TEXT,
+    score REAL,
+    total REAL,
+    section_json TEXT,
+    band TEXT,
+    weak_json TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列
@@ -245,6 +305,7 @@ export function initDb() {
   }
   ensureColumn('sentence_submissions', 'source', 'TEXT')
   ensureColumn('users', 'role', "TEXT DEFAULT 'user'")
+  ensureColumn('mock_papers', 'reading_passage', 'TEXT')
 
   return db
 }

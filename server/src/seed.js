@@ -3,6 +3,7 @@ import path from 'node:path'
 import bcrypt from 'bcryptjs'
 import config from './config.js'
 import { db, initDb, wordsCount } from './db.js'
+import { buildVocabQuestions } from './exam.js'
 
 const VOCAB_DIR = path.join(config.root, 'data', 'vocab')
 
@@ -192,7 +193,82 @@ export function ensureSeed() {
   const l = seedListening()
   const a = ensureAdmin()
   const s = seedSiteContent()
-  return { words: w, prompts: p, listening: l, admin: a, site: s }
+  const m = seedMock()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m }
+}
+
+// ---- 模考题库（原创阅读素材，规避真题版权） ----
+const MOCK_READING = {
+  cet4: {
+    title: 'The Habit of Lifelong Reading',
+    passage: 'Many people believe that reading is only useful during school years. In fact, reading is a habit that can change a person for a lifetime. When we read, we meet new ideas and different ways of thinking. A student who reads widely often finds it easier to write clear essays, because good writing grows out of good input. Reading also helps us relax after a busy day. Some people prefer paper books, while others like reading on a phone or a tablet. The form does not matter much; what matters is that we keep reading a little every day. Ten minutes before sleep is enough to build the habit. Over a year, those short minutes add up to many books and a richer mind.',
+    questions: [
+      { stem: 'According to the passage, reading is useful ______.', options: ['only during school years', 'for a whole lifetime', 'only for exams', 'only for young people'], answer: 1, analysis: '首句指出很多人误以为只在学校有用，实际上是一生的习惯。' },
+      { stem: 'Why do students who read widely write better?', options: ['Because they buy more books', 'Because good writing grows out of good input', 'Because they sleep less', 'Because they use phones'], answer: 1, analysis: '文中提到 good writing grows out of good input。' },
+      { stem: 'What does the writer say about the form of reading?', options: ['Paper books are the only choice', 'Phones must be avoided', 'The form does not matter much', 'Tablets are harmful'], answer: 2, analysis: 'The form does not matter much. ' },
+      { stem: 'How much time does the writer suggest each day?', options: ['Ten minutes before sleep', 'One hour', 'Half a day', 'No time'], answer: 0, analysis: '文中提到 Ten minutes before sleep is enough。' },
+      { stem: 'What is the main idea of the passage?', options: ['Reading is boring', 'Building a daily reading habit benefits you for life', 'Only paper books are useful', 'Students should not read at night'], answer: 1, analysis: '主旨是养成每日阅读习惯终身受益。' },
+    ],
+  },
+  cet6: {
+    title: 'Technology and the Way We Talk',
+    passage: 'Technology has changed not only how we work but also how we talk to each other. A few decades ago, a letter might take days to arrive; today a message reaches the other side of the world in a second. This speed brings clear benefits, yet it also creates new problems. Because replies are expected quickly, people often feel pressure to stay online. Face-to-face conversation, with its pauses and gestures, is being replaced in part by short texts that leave little room for emotion. Researchers warn that this shift may weaken our ability to read others\u2019 feelings. Still, technology itself is neither good nor bad; it is how we use it that matters. If we set clear boundaries and make time for real conversation, we can enjoy the convenience without losing the warmth of human contact.',
+    questions: [
+      { stem: 'What is one benefit of modern messaging mentioned in the passage?', options: ['It is cheaper than paper', 'Messages reach the world in a second', 'It improves handwriting', 'It replaces all conversation'], answer: 1, analysis: '文中提到 a message reaches the other side of the world in a second。' },
+      { stem: 'Why do people feel pressure according to the writer?', options: ['Because letters are slow', 'Because quick replies are expected', 'Because phones are expensive', 'Because writing is hard'], answer: 1, analysis: 'Because replies are expected quickly, people often feel pressure。' },
+      { stem: 'What may be weakened by short texts?', options: ['Our ability to read others\u2019 feelings', 'Our eyesight', 'Our memory of words', 'Our handwriting'], answer: 0, analysis: 'may weaken our ability to read others\u2019 feelings。' },
+      { stem: 'What is the writer\u2019s attitude toward technology?', options: ['Completely negative', 'Balanced: it depends on how we use it', 'Completely positive', 'Uninterested'], answer: 1, analysis: 'it is how we use it that matters 体现辩证态度。' },
+      { stem: 'What does the writer suggest at the end?', options: ['Stop using phones', 'Set boundaries and make time for real talk', 'Write more letters', 'Avoid all messages'], answer: 1, analysis: '最后建议 set clear boundaries and make time for real conversation。' },
+    ],
+  },
+  kaoyan: {
+    title: 'Artificial Intelligence and Human Judgment',
+    passage: 'Artificial intelligence is increasingly used to make decisions that were once left to people, from recommending films to screening job applications. Supporters argue that algorithms can process far more information than humans and reduce obvious mistakes. Critics, however, point out that a model is only as fair as the data it learns from. If the historical data contain hidden prejudice, the system may repeat and even amplify it, while appearing neutral and objective. This raises a serious question: when an automated system makes a harmful choice, who should be held responsible? Some scholars propose that humans must remain in the loop for high-stakes decisions, using AI as an assistant rather than a replacement. Others insist that transparency, not simply human oversight, is the key, because people cannot correct what they cannot understand. The debate suggests that the real challenge is not technical but ethical and institutional.',
+    questions: [
+      { stem: 'What do supporters say about algorithms?', options: ['They are always fair', 'They can process more information and reduce obvious mistakes', 'They are cheaper than people', 'They never fail'], answer: 1, analysis: '支持者认为算法能处理更多信息、减少明显错误。' },
+      { stem: 'What is the critics\u2019 main concern?', options: ['Algorithms are too slow', 'Models may repeat hidden prejudice in the data', 'Algorithms cost too much', 'People dislike technology'], answer: 1, analysis: 'critics 指出模型会重复甚至放大数据中的偏见。' },
+      { stem: 'What question does the passage raise about automated decisions?', options: ['Who should be responsible', 'How fast they are', 'How much they cost', 'Who built them'], answer: 0, analysis: 'who should be held responsible 是关键问题。' },
+      { stem: 'What do some scholars propose for high-stakes decisions?', options: ['Remove humans entirely', 'Keep humans in the loop', 'Use only paper records', 'Ban artificial intelligence'], answer: 1, analysis: 'humans must remain in the loop。' },
+      { stem: 'What is the real challenge according to the passage?', options: ['Technical', 'Ethical and institutional', 'Financial', 'Linguistic'], answer: 1, analysis: '最后一句 the real challenge is not technical but ethical and institutional。' },
+    ],
+  },
+}
+
+function seedMock() {
+  const papers = [
+    ['cet4', '大学英语四级 全真模拟卷（一）', 'CET-4', 60],
+    ['cet6', '大学英语六级 全真模拟卷（一）', 'CET-6', 70],
+    ['kaoyan', '考研英语 全真模拟卷（一）', '考研', 80],
+  ]
+  const n = db.prepare('SELECT COUNT(*) c FROM mock_papers').get().c
+  if (n > 0) {
+    // 已存在则补齐阅读原文
+    for (const [exam] of papers) {
+      const rd = MOCK_READING[exam]
+      if (rd) db.prepare('UPDATE mock_papers SET reading_passage=? WHERE id=?').run(rd.passage, `mock-${exam}-1`)
+    }
+    return { skipped: true, count: n }
+  }
+  let created = 0
+  const insPaper = db.prepare('INSERT INTO mock_papers (id, exam, title, level, duration_min, intro, writing_prompt, writing_reference, reading_passage, total_points) VALUES (?,?,?,?,?,?,?,?,?,100)')
+  const insQ = db.prepare('INSERT INTO mock_questions (id, paper_id, section, ord, type, stem, options_json, answer, analysis, points) VALUES (?,?,?,?,?,?,?,?,?,?)')
+  for (const [exam, title, level, dur] of papers) {
+    const pid = `mock-${exam}-1`
+    const wp = db.prepare("SELECT * FROM writing_prompts WHERE exam=? ORDER BY (level='essay') DESC LIMIT 1").get(exam)
+    const rd = MOCK_READING[exam]
+    insPaper.run(pid, exam, title, level, dur,
+      '本卷为平台原创模拟试卷，含词汇、阅读与写作三部分，用于能力诊断与分数预测（非官方真题）。',
+      wp?.chinese || '', wp?.reference || '', rd?.passage || '')
+    // 词汇 10 题 x 4 分
+    const vq = buildVocabQuestions(exam, 10)
+    vq.forEach((q, i) => insQ.run(`${pid}-v${i}`, pid, 'vocab', i, 'vocab', q.stem, JSON.stringify(q.options), q.answer, q.analysis, 4))
+    // 阅读 5 题 x 8 分
+    rd.questions.forEach((q, i) => insQ.run(`${pid}-r${i}`, pid, 'reading', i, 'reading', q.stem, JSON.stringify(q.options), q.answer, q.analysis, 8))
+    // 写作 1 题 x 20 分
+    insQ.run(`${pid}-w0`, pid, 'writing', 0, 'writing', wp?.chinese || '写一篇短文', '[]', null, '', 20)
+    created++
+  }
+  return { created, papers: created }
 }
 
 export function ensureAdmin() {

@@ -17,6 +17,8 @@ import Speaking from './pages/Speaking'
 import Plan from './pages/Plan'
 import Rewards from './pages/Rewards'
 import Admin from './pages/Admin'
+import Assessment from './pages/Assessment'
+import Mock from './pages/Mock'
 
 function Splash() {
   return (
@@ -60,6 +62,8 @@ export default function App() {
       <Route element={<Guard><Layout /></Guard>}>
         <Route path="/home" element={<Dashboard />} />
         <Route path="/vocab" element={<Vocab />} />
+        <Route path="/assessment" element={<Assessment />} />
+        <Route path="/mock" element={<Mock />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
         <Route path="/listening" element={<Listening />} />

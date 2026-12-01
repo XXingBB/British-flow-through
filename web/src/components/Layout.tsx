@@ -9,6 +9,8 @@ import UpgradeModal from './UpgradeModal'
 const NAV = [
   { to: '/home', label: '首页', icon: 'home' },
   { to: '/vocab', label: '词汇', icon: 'book' },
+  { to: '/assessment', label: '能力测评', icon: 'target' },
+  { to: '/mock', label: '模考', icon: 'chart' },
   { to: '/word-sentence', label: '词连句', icon: 'layers' },
   { to: '/writing', label: '写作', icon: 'pen' },
   { to: '/listening', label: '听力', icon: 'ear' },

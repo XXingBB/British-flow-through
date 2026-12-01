@@ -12,6 +12,9 @@
 | 账户 | 邮箱验证码 **注册 / 登录**（QQ 邮箱 SMTP 真实发信）、JWT 鉴权、**HttpOnly Refresh Token 轮换**、找回/退出登录 |
 | 目标设定 | 引导式选择目标考试 / 目标分数 / 考试日期 / 偏好口音 |
 | 词汇学习 | 语境化词卡、翻转看释义、**SM-2 间隔重复**（重来/模糊/认识/很简单）、按考试切换词库 |
+| 能力测评 | 首次能力测评：15 题词汇选择 + 写作简版，生成 **CEFR / 词汇量估计 / 弱项诊断** |
+| 模考题库 | 按考试的**原创模拟卷**（词汇+阅读+写作，非官方真题）：自动判分 + **AI 写作评分** + 错题解析 + 薄弱分项 |
+| 分数预测 | 结合测评基线 / 模考均分 / 写作均分 **预测目标考试分数与差距**，联动学习计划 |
 | 词连句 | **词 → 短语 → 句子 → 段落** 三阶训练，每步 AI/规则即时反馈（语法问题、修改建议、参考表达） |
 | 中译英写作 | 分级题库（句子/段落/作文）、提交后 **AI 逐句批注**（语法/用词/表达三类标签）+ 四维评分 + 亮点与提档建议 + 参考译文 |
 | 学习数据 | 六维能力雷达图、词汇掌握度、近 14 天趋势、连续打卡、写作水平 |
@@ -220,6 +223,15 @@ POST /api/rewards/redeem              兑换商品
 POST /api/member/upgrade              开通/续费会员（演示）
 
 GET  /api/usage/summary               各功能本月额度与单价
+
+GET  /api/assessment/start            开始首次能力测评
+POST /api/assessment/submit           提交测评生成画像
+GET  /api/mock/list                   模考/模拟卷列表
+GET  /api/mock/:id                    试卷详情（题干/选项/阅读原文）
+POST /api/mock/:id/submit             提交模考（自动判分+AI写作评分）
+GET  /api/mock/attempts               模考记录
+GET  /api/predict                     分数预测
+GET  /api/profile/summary             能力画像与预测概览
 
 GET  /api/admin/overview              后台：运营总览（需管理员）
 GET  /api/admin/users                 后台：用户列表
