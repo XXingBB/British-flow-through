@@ -4,10 +4,9 @@ import { upgradeMembership } from './rewards.js'
 import { todayStr } from './srs.js'
 
 export const PRODUCTS = [
-  { id: 'member_7', name: '会员体验 7 天', priceCents: 600, type: 'member', days: 7, desc: '7 天会员月度额度' },
-  { id: 'member_30', name: '会员月卡 30 天', priceCents: 1990, type: 'member', days: 30, desc: '30 天会员月度额度' },
-  { id: 'points_500', name: '500 积分包', priceCents: 500, type: 'points', points: 500, desc: '500 积分，可抵扣超额度 AI 消耗' },
-  { id: 'points_1200', name: '1200 积分包', priceCents: 1000, type: 'points', points: 1200, desc: '1200 积分（超值）' },
+  { id: 'points_week', name: '周套餐 · 150 积分', priceCents: 500, type: 'points', points: 150, desc: '约覆盖 1 周正常使用（轻中度）' },
+  { id: 'points_month', name: '月套餐 · 500 积分', priceCents: 1500, type: 'points', points: 500, desc: '推荐 · 覆盖正常月消耗约 450 积分' },
+  { id: 'points_quarter', name: '季度套餐 · 1600 积分', priceCents: 4000, type: 'points', points: 1600, desc: '覆盖约 3 个月，含约 15% 余量' },
 ]
 
 function wx() {

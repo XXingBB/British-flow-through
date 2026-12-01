@@ -9,20 +9,21 @@ const FEATURES = [
   { icon: 'ear', title: '听力精听跟读', desc: '英式/美式/标准三套口音，0.75–1.2x 变速，字幕遮挡，逐句跟读评分。' },
   { icon: 'bot', title: 'AI 口语陪练', desc: '模拟雅思/托福/面试考官多轮对练，结束给出发音、流利度、内容反馈。' },
   { icon: 'target', title: 'AI 学习规划', desc: '基于你的目标与数据生成一周可执行计划，每天做什么清清楚楚。' },
-  { icon: 'flame', title: '积分与激励', desc: '打卡赚积分，兑换 AI 加量包与会员体验，学习有回报、坚持有反馈。' },
+  { icon: 'flame', title: '积分与套餐', desc: '注册送积分，所有 AI 功能按次消耗积分；周/月/季度套餐按需购买。' },
 ]
 const STEPS = [
   { n: '01', t: '设定目标', d: '选择四六级/考研/托福/雅思，设定目标分数与考试日期。' },
   { n: '02', t: 'AI 规划 + 输出训练', d: 'AI 生成每周计划，词连句 + 中译英写作，逐句批改。' },
   { n: '03', t: '看见提升', d: '能力雷达、学习趋势、模考分档，弱项自动定位。' },
 ]
-const PRICING = {
-  free: ['写作批改 5 次/月', '词连句批改 10 次/月', '口语反馈 3 次/月', 'AI-BFT 20 条/月', 'AI 规划 1 次/月', '超额可用积分按次抵扣'],
-  member: ['写作批改 60 次/月', '词连句批改 300 次/月', '口语反馈 60 次/月', 'AI-BFT 600 条/月', 'AI 规划 20 次/月', '全部真题库 · 三套口音 · 积分加速'],
-}
+const PACKAGES = [
+  { name: '周套餐', price: '¥5', points: '150 积分', desc: '约覆盖 1 周轻中度使用', hot: false },
+  { name: '月套餐', price: '¥15', points: '500 积分', desc: '推荐 · 覆盖正常月消耗约 450 积分', hot: true },
+  { name: '季度套餐', price: '¥40', points: '1600 积分', desc: '覆盖约 3 个月，含约 15% 余量', hot: false },
+]
 const FAQ = [
-  ['积分怎么获得、怎么消耗？', '每日打卡、词汇复习、写作批改、词连句、口语陪练等学习行为都可获得积分（每日上限 300）。当某项 AI 功能用完当月额度后，会按次消耗积分（如写作批改 10 积分/次），页面会清晰显示剩余额度和消耗价格。'],
-  ['会员是无限量吗？', '不是。会员按每种功能「一个月（约 30 天）」的配额发放，例如写作批改 60 次/月、口语反馈 60 次/月、AI-BFT 600 条/月，避免资源被过度消耗；超出后同样可用积分按次抵扣。'],
+  ['积分怎么获得、怎么消耗？', '注册赠送 100 积分；邀请好友、完成学习任务也可获得积分。所有 AI 功能按次消耗积分（写作批改 10/次、词连句 3/次、口语反馈 8/次、AI-BFT 2/条、学习规划 5/次），余额不足时会提示购买积分套餐。'],
+  ['一个月大概要花多少积分？', '正常活跃学习约 450 积分/月（轻量约 200、重度约 900）。推荐「月套餐 500 积分」；周套餐适合短期冲刺，季度套餐更划算。'],
   ['支持手机、平板和电脑吗？', '支持。平台是一套响应式 Web + PWA，手机可「添加到主屏幕」当 App 使用，平板与电脑自动切换为宽屏布局。'],
   ['数据安全吗？', '写作与练习数据仅用于你的个性化学习分析，账号通过邮箱验证码注册，密码加密存储。'],
 ]
@@ -48,7 +49,7 @@ export default function Landing() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
             <a href="#features" className="hover:text-brand-600">功能</a>
             <a href="#how" className="hover:text-brand-600">如何学习</a>
-            <a href="#pricing" className="hover:text-brand-600">会员价格</a>
+            <a href="#pricing" className="hover:text-brand-600">积分套餐</a>
             <a href="#faq" className="hover:text-brand-600">常见问题</a>
           </nav>
           <div className="flex items-center gap-2 shrink-0">
@@ -79,7 +80,7 @@ export default function Landing() {
             </p>
             <div className="flex flex-wrap gap-3 mt-7">
               <Link to="/login" className="btn-primary !px-6 !py-3 text-base">免费开始学习 <Icon name="arrow" className="w-4 h-4" /></Link>
-              <a href="#pricing" className="btn-ghost !px-6 !py-3 text-base">查看会员价格</a>
+              <a href="#pricing" className="btn-ghost !px-6 !py-3 text-base">查看积分套餐</a>
             </div>
             <div className="flex items-center gap-8 mt-9">
               {[['11,504', '收录词条'], ['6 类', '考试词表'], ['4.9', '用户评分']].map(([a, b]) => (
@@ -159,32 +160,25 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 价格 */}
+      {/* 积分套餐 */}
       <section id="pricing" className="max-w-5xl mx-auto px-5 py-20">
         <div className="text-center mb-12">
-          <h2 className="text-3xl font-extrabold text-slate-900">按功能月度额度，透明不浪费</h2>
-          <p className="text-slate-500 mt-3">免费即可上手；会员按每月（约 30 天）配额提升各类 AI 次数，超出按积分抵扣。</p>
+          <h2 className="text-3xl font-extrabold text-slate-900">按积分套餐付费，用多少买多少</h2>
+          <p className="text-slate-500 mt-3">注册赠送 100 积分；正常使用约 450 积分/月，按需选择周 / 月 / 季度套餐。</p>
         </div>
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="card p-8">
-            <div className="text-sm font-semibold text-slate-400">免费版</div>
-            <div className="text-4xl font-extrabold text-slate-900 mt-2">¥0<span className="text-base font-normal text-slate-400"> / 永久</span></div>
-            <Link to="/login" className="btn-ghost w-full mt-5 !py-3">免费开始</Link>
-            <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
-              {PRICING.free.map((x) => <li key={x} className="flex gap-2"><Icon name="check" className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />{x}</li>)}
-            </ul>
-          </div>
-          <div className="card p-8 ring-2 ring-brand-500 relative overflow-hidden">
-            <div className="absolute right-0 top-0 bg-brand-600 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">推荐</div>
-            <div className="text-sm font-semibold text-brand-600">会员版</div>
-            <div className="text-4xl font-extrabold text-slate-900 mt-2">¥29<span className="text-base font-normal text-slate-400"> / 月</span></div>
-            <Link to="/login" className="btn-primary w-full mt-5 !py-3">开通会员</Link>
-            <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
-              {PRICING.member.map((x) => <li key={x} className="flex gap-2"><Icon name="check" className="w-4 h-4 text-brand-500 mt-0.5 shrink-0" />{x}</li>)}
-            </ul>
-          </div>
+        <div className="grid md:grid-cols-3 gap-6">
+          {PACKAGES.map((pk) => (
+            <div key={pk.name} className={`card p-8 relative overflow-hidden ${pk.hot ? 'ring-2 ring-brand-500' : ''}`}>
+              {pk.hot && <div className="absolute right-0 top-0 bg-brand-600 text-white text-xs font-bold px-3 py-1 rounded-bl-xl">推荐</div>}
+              <div className={`text-sm font-semibold ${pk.hot ? 'text-brand-600' : 'text-slate-400'}`}>{pk.name}</div>
+              <div className="text-4xl font-extrabold text-slate-900 mt-2">{pk.price}<span className="text-base font-normal text-slate-400"> / 套餐</span></div>
+              <div className="text-brand-600 font-bold mt-1">{pk.points}</div>
+              <div className="text-xs text-slate-400 mt-1">{pk.desc}</div>
+              <Link to="/login" className={`${pk.hot ? 'btn-primary' : 'btn-ghost'} w-full mt-5 !py-3`}>立即购买</Link>
+            </div>
+          ))}
         </div>
-        <p className="text-center text-xs text-slate-400 mt-6">* 以上为演示价格与额度，正式运营以最终方案为准。会员亦非无限量，超出额度按积分消耗。</p>
+        <p className="text-center text-xs text-slate-400 mt-6">* 演示价格；积分永不过期，所有 AI 功能按次消耗积分，无会员制度。</p>
       </section>
 
       {/* FAQ */}
@@ -209,7 +203,7 @@ export default function Landing() {
         <div className="rounded-3xl bg-gradient-to-br from-brand-600 to-indigo-800 text-white p-10 md:p-14 text-center relative overflow-hidden">
           <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
           <h2 className="text-3xl font-extrabold relative">今天就开始，把英语学成能用的能力</h2>
-          <p className="text-white/70 mt-3 relative">注册即送免费额度，AI-BFT带你一步步进阶。</p>
+          <p className="text-white/70 mt-3 relative">注册即送 100 积分，AI-BFT 带你一步步进阶。</p>
           <Link to="/login" className="btn bg-white text-brand-700 hover:bg-white/90 !px-7 !py-3 text-base mt-6 relative">免费注册体验 <Icon name="arrow" className="w-4 h-4" /></Link>
         </div>
       </section>

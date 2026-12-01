@@ -206,11 +206,11 @@ export default function Admin() {
               <StatCard icon="user" label="注册用户" value={ov.kpi.users} unit="人" />
               <StatCard icon="flame" label="今日活跃" value={ov.kpi.activeToday} unit="人" tone="flame" />
               <StatCard icon="bot" label="本月 AI 用量" value={ov.kpi.aiMonth} unit="次" tone="violet" />
-              <StatCard icon="target" label="有效会员" value={ov.kpi.members} unit="人" tone="green" />
+              <StatCard icon="target" label="付费订单" value={ov.kpi.paidOrders || 0} unit="单" tone="green" />
               <StatCard icon="chart" label="今日 AI 调用" value={ov.kpi.aiToday} tone="brand" />
               <StatCard icon="sparkles" label="累计发放积分" value={ov.kpi.pointsIssued} tone="violet" />
               <StatCard icon="clock" label="用户积分余额" value={ov.kpi.pointsBalance} tone="brand" />
-              <StatCard icon="layers" label="会员营收(模拟)" value={`¥${ov.kpi.revenueMock}`} tone="green" />
+              <StatCard icon="layers" label="支付营收" value={`¥${ov.kpi.revenueReal || 0}`} tone="green" />
             </div>
             <div className="grid lg:grid-cols-3 gap-4">
               <div className="card p-5">
@@ -398,14 +398,14 @@ export default function Admin() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[760px]">
-                <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-2 pr-3">ID</th><th className="py-2 pr-3">用户</th><th className="py-2 pr-3">目标</th><th className="py-2 pr-3">会员</th><th className="py-2 pr-3">积分</th><th className="py-2 pr-3">今日AI</th><th className="py-2 pr-3">已学词</th><th className="py-2 pr-3">注册</th><th className="py-2">操作</th></tr></thead>
+                <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100"><th className="py-2 pr-3">ID</th><th className="py-2 pr-3">用户</th><th className="py-2 pr-3">目标</th><th className="py-2 pr-3">积分</th><th className="py-2 pr-3">今日AI</th><th className="py-2 pr-3">已学词</th><th className="py-2 pr-3">注册</th><th className="py-2">操作</th></tr></thead>
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.id} className="border-b border-slate-50 last:border-0">
                       <td className="py-2.5 pr-3 text-slate-400">{u.id}</td>
                       <td className="py-2.5 pr-3"><div className="font-semibold text-slate-800">{u.nickname || '-'}</div><div className="text-[11px] text-slate-400">{u.email}{u.role === 'admin' && <span className="ml-1 chip bg-slate-800 text-white !py-0 !px-1.5">管理员</span>}</div>{u.lastIp && <div className="text-[10px] text-slate-300 font-mono">IP {u.lastIp}</div>}</td>
                       <td className="py-2.5 pr-3 text-slate-500">{u.examGoal ? EXAM_LABEL[u.examGoal] : '-'}</td>
-                      <td className="py-2.5 pr-3">{u.member === 'member' ? <span className="chip bg-amber-50 text-amber-600">会员</span> : <span className="chip bg-slate-100 text-slate-500">免费</span>}</td>
+                      
                       <td className="py-2.5 pr-3 font-semibold text-slate-700">{u.points}</td>
                       <td className="py-2.5 pr-3 text-slate-600">{u.aiToday}</td>
                       <td className="py-2.5 pr-3 text-slate-600">{u.learned}</td>
@@ -447,7 +447,7 @@ export default function Admin() {
             <div><div className="text-lg font-bold text-slate-900">{userDetail.user.nickname || '-'}</div><div className="text-xs text-slate-400">{userDetail.user.email} · {userDetail.user.role}</div></div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">积分</div><b className="text-slate-800">{userDetail.user.points}</b></div>
-              <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">会员</div><b className="text-slate-800">{userDetail.user.member}</b></div>
+              <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">状态</div><b className="text-slate-800">{userDetail.user.onboarded ? '已引导' : '未引导'}</b></div>
               <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">已学词</div><b className="text-slate-800">{userDetail.user.learned}</b></div>
               <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">待复习</div><b className="text-slate-800">{userDetail.user.due}</b></div>
               <div className="bg-slate-50 rounded-lg p-2"><div className="text-slate-400">错题</div><b className="text-slate-800">{userDetail.user.wrong}</b></div>

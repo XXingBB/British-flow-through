@@ -80,6 +80,9 @@ router.post('/register', (req, res) => {
     }
   }
 
+  // 新用户注册赠送 100 积分（纯积分制，无会员）
+  try { RW.addPoints(info.lastInsertRowid, { action: 'welcome', points: 100, note: '新用户注册赠送' }) } catch {}
+
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)
   const accessToken = signAccess(user)
   setRefreshCookie(res, issueRefresh(user.id))
