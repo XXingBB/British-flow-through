@@ -831,4 +831,34 @@ router.get('/community/leaderboard', (req, res) => {
   res.json({ items, myRank: items.find((x) => x.me)?.rank || null, days: 7 })
 })
 
+// ================= 行业词包 D01-D06 =================
+router.get('/packs', (req, res) => {
+  const packs = db.prepare('SELECT * FROM industry_packs ORDER BY sort').all()
+  const items = packs.map((p) => {
+    const total = Number(db.prepare('SELECT COUNT(*) c FROM industry_words WHERE pack_id=?').get(p.id).c)
+    const learned = Number(db.prepare('SELECT COUNT(*) c FROM pack_word_status s JOIN industry_words w ON w.id=s.word_id WHERE w.pack_id=? AND s.user_id=? AND s.learned=1').get(p.id, req.user.id).c)
+    return { id: p.id, name: p.name, description: p.description, category: p.category, total, learned }
+  })
+  res.json({ items })
+})
+router.get('/packs/:id', (req, res) => {
+  const p = db.prepare('SELECT * FROM industry_packs WHERE id=?').get(req.params.id)
+  if (!p) return res.status(404).json({ error: '词包不存在' })
+  const words = db.prepare('SELECT * FROM industry_words WHERE pack_id=? ORDER BY sort').all(p.id)
+  const st = db.prepare('SELECT word_id, learned FROM pack_word_status WHERE user_id=?').all(req.user.id)
+  const map = new Map(st.map((s) => [s.word_id, !!s.learned]))
+  res.json({ pack: { id: p.id, name: p.name, description: p.description, category: p.category }, words: words.map((w) => ({ id: w.id, word: w.word, pos: w.pos, meaning: w.meaning, example: w.example, learned: !!map.get(w.id) })) })
+})
+router.post('/packs/words/:wid/learn', (req, res) => {
+  const wid = req.params.wid
+  const ex = db.prepare('SELECT 1 x FROM pack_word_status WHERE user_id=? AND word_id=?').get(req.user.id, wid)
+  if (ex) {
+    db.prepare("UPDATE pack_word_status SET learned = 1 - learned, updated_at = to_char(now(),'YYYY-MM-DD HH24:MI:SS') WHERE user_id=? AND word_id=?").run(req.user.id, wid)
+    const r = db.prepare('SELECT learned FROM pack_word_status WHERE user_id=? AND word_id=?').get(req.user.id, wid)
+    return res.json({ learned: !!r.learned })
+  }
+  db.prepare('INSERT INTO pack_word_status (user_id, word_id, learned) VALUES (?,?,1)').run(req.user.id, wid)
+  res.json({ learned: true })
+})
+
 export default router

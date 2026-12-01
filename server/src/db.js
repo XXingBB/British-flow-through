@@ -507,6 +507,30 @@ export function initDb() {
     joined_at TEXT DEFAULT ${DEF},
     PRIMARY KEY(group_id, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS industry_packs (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    category TEXT,
+    sort INTEGER DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS industry_words (
+    id TEXT PRIMARY KEY,
+    pack_id TEXT,
+    word TEXT NOT NULL,
+    pos TEXT,
+    meaning TEXT,
+    example TEXT,
+    sort INTEGER DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS pack_word_status (
+    user_id INTEGER NOT NULL,
+    word_id TEXT NOT NULL,
+    learned INTEGER DEFAULT 0,
+    updated_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(user_id, word_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

@@ -6,6 +6,7 @@ import { db, initDb, wordsCount } from './db.js'
 import { buildVocabQuestions } from './exam.js'
 import { GRAMMAR } from './grammar_seed.js'
 import { GRAMMAR_QUESTIONS } from './grammar_questions_seed.js'
+import { PACKS } from './industry_seed.js'
 import { readFileSync } from 'node:fs'
 
 const VOCAB_DIR = path.join(config.root, 'data', 'vocab')
@@ -209,7 +210,8 @@ export function ensureSeed() {
   const wm = seedWordMeta()
   const kb = seedKb()
   const grp = seedGroups()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp }
+  const pk = seedPacks()
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp, packs: pk }
 }
 
 const E2C_PROMPTS = [
@@ -429,4 +431,16 @@ export function seedGroups() {
     ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, goal=EXCLUDED.goal, sort=EXCLUDED.sort`)
   GROUP_SEED.forEach((g) => stmt.run(g.id, g.name, g.goal, g.sort))
   return { count: GROUP_SEED.length }
+}
+
+export function seedPacks() {
+  initDb()
+  const ip = db.prepare(`INSERT INTO industry_packs (id, name, description, category, sort) VALUES (?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, category=EXCLUDED.category, sort=EXCLUDED.sort`)
+  PACKS.forEach((p, i) => ip.run(p.id, p.name, p.description, p.category, i))
+  db.exec('DELETE FROM industry_words')
+  const iw = db.prepare('INSERT INTO industry_words (id, pack_id, word, pos, meaning, example, sort) VALUES (?,?,?,?,?,?,?)')
+  let total = 0
+  PACKS.forEach((p) => p.words.forEach((w, j) => { iw.run(`${p.id}-${j}`, p.id, w[0], w[1], w[2], w[3], j); total++ }))
+  return { packs: PACKS.length, words: total }
 }
