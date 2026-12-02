@@ -40,6 +40,15 @@
 - 原生安全存储当前使用 `platform/secureStorage.ts` 的 localStorage 兜底，M1 需替换 Keychain/Keystore 插件（Token 不得长期落 localStorage）。
 - `mobileSync:false`，B 层离线词包/outbox/同步接口尚未实现（下一步 M2/M3）。
 
+## M3 服务端同步基线（本轮新增，部分）
+- 新增 `server/src/mobile-sync.js` + 路由：
+  - `GET /packs`、`GET /packs/:packId/manifest`、`GET /packs/:packId/chunks/:chunkId`（词包按 500 词分片，cet4 4368/9 片、cet6 2078、kaoyan 3992）
+  - `POST /sync/events`：批量 FIFO、`eventId` 幂等（同 payload 返回原 receipt，不同 payload → `IDEMPOTENCY_CONFLICT`）、`clientSeq` 连续性（缺口 → `SEQUENCE_GAP`）、同词 `baseProgressVersion` 冲突 → `CONFLICT`、词不存在 → `WORD_UNAVAILABLE`；APPLIED 时同事务写进度/日志/错题/日统计/积分并分配 revision
+  - `GET /sync/state`、`GET /sync/changes?cursor=`（签名游标、20 revision/页、checkpoint）
+  - 表：`mobile_catalog_state`、`mobile_catalog_word_ids`、`mobile_sync_heads`、`mobile_review_events`、`mobile_vocab_changes`；`user_word_progress` 增加 `progress_version/last_applied_event_id`
+- 实测（`scripts/mobile-sync-test.mjs`）：2 事件 APPLIED、retry 返回相同 receipts、payload 冲突 409、seq 缺口 409、state seq 2/3、changes 1 条后 checkpoint 无新变更。
+- **未完成**：移动端 SQLite 本地库/outbox/投影、快照（snapshots）接口、目录 epoch 变更与删词流程、500 事件性能与故障注入。
+
 ## 下一阶段（建议顺序）
 - M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
 - M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。

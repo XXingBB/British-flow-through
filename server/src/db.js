@@ -634,6 +634,43 @@ export function initDb() {
     created_at TEXT DEFAULT ${DEF},
     PRIMARY KEY(user_id, client_id)
   );
+
+  CREATE TABLE IF NOT EXISTS mobile_catalog_state (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK(singleton),
+    epoch BIGINT NOT NULL DEFAULT 1
+  );
+  CREATE TABLE IF NOT EXISTS mobile_catalog_word_ids (
+    word_id TEXT PRIMARY KEY,
+    first_seen_at TEXT DEFAULT ${DEF},
+    retired_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS mobile_sync_heads (
+    user_id INTEGER PRIMARY KEY,
+    revision BIGINT NOT NULL DEFAULT 0,
+    min_retained_revision BIGINT NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS mobile_review_events (
+    user_id INTEGER NOT NULL,
+    event_id TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    client_seq BIGINT NOT NULL,
+    word_id TEXT NOT NULL,
+    canonical_hash TEXT NOT NULL,
+    immutable_payload TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    receipt_revision BIGINT NOT NULL,
+    receipt TEXT NOT NULL,
+    received_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(user_id, event_id),
+    UNIQUE(user_id, client_id, client_seq)
+  );
+  CREATE TABLE IF NOT EXISTS mobile_vocab_changes (
+    user_id INTEGER NOT NULL,
+    revision BIGINT NOT NULL,
+    delta TEXT NOT NULL,
+    committed_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(user_id, revision)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
@@ -652,6 +689,8 @@ export function initDb() {
   ensureColumn('users', 'last_login_at', 'TEXT')
   ensureColumn('users', 'register_ip', 'TEXT')
   ensureColumn('community_posts', 'hidden', 'INTEGER DEFAULT 0')
+  ensureColumn('user_word_progress', 'progress_version', 'BIGINT DEFAULT 0')
+  ensureColumn('user_word_progress', 'last_applied_event_id', 'TEXT')
 
   return db
 }

@@ -4,6 +4,7 @@ import { db } from '../db.js'
 import { sanitizeUser, requireAuth } from '../auth.js'
 import * as RW from '../rewards.js'
 import { capabilities, createSession, refreshSession, logoutSession, registerClient } from '../mobile-auth.js'
+import { packList, packManifest, packChunk, pushEvents, syncState, changes } from '../mobile-sync.js'
 
 const router = express.Router()
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -63,6 +64,30 @@ router.post('/clients', requireAuth, (req, res) => {
   const { clientId } = req.body || {}
   if (!clientId) return res.status(400).json({ error: '缺少 clientId', code: 'INVALID_REQUEST' })
   res.json({ clientId, ...registerClient(req.user.id, clientId) })
+})
+
+// ---------- 词包（B 层离线内容） ----------
+router.get('/packs', requireAuth, (req, res) => res.json(packList()))
+router.get('/packs/:packId/manifest', requireAuth, (req, res) => {
+  const r = packManifest(req.params.packId, req.query.version)
+  if (r.error) return res.status(r.status).json({ error: r.error, code: r.error })
+  res.json(r)
+})
+router.get('/packs/:packId/chunks/:chunkId', requireAuth, (req, res) => res.json(packChunk(req.params.packId, req.params.chunkId)))
+
+// ---------- 同步（B 层） ----------
+router.get('/sync/state', requireAuth, (req, res) => res.json(syncState(req.user.id, req.query.clientId || '')))
+router.post('/sync/events', requireAuth, (req, res) => {
+  const { clientId, events } = req.body || {}
+  if (!clientId || !Array.isArray(events)) return res.status(400).json({ error: '缺少 clientId/events', code: 'INVALID_REQUEST' })
+  const r = pushEvents(req.user.id, clientId, events)
+  if (r.error) return res.status(r.status || 400).json(r)
+  res.json(r)
+})
+router.get('/sync/changes', requireAuth, (req, res) => {
+  const r = changes(req.user.id, req.query.cursor)
+  if (r.error) return res.status(r.status || 400).json(r)
+  res.json(r)
 })
 
 export default router

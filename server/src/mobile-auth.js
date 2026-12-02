@@ -110,7 +110,7 @@ export function logoutSession(refreshToken) {
 export function capabilities() {
   return {
     protocolVersion: 1, minAppVersion: '0.1.0', serverTime: new Date().toISOString(),
-    timezone: 'Asia/Shanghai', mobileSync: false,
+    timezone: 'Asia/Shanghai', mobileSync: true,
     limits: { maxEvents: 100, maxBytes: 262144, pageMaxRevisions: 20, snapshotPage: 500 },
     providers: { wechat: false, alipay: false },
   }
