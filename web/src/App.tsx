@@ -25,6 +25,7 @@ import Etoc from './pages/Etoc'
 import Corpus from './pages/Corpus'
 import Community from './pages/Community'
 import Packs from './pages/Packs'
+import OfflineVocab from './pages/OfflineVocab'
 
 function Splash() {
   return (
@@ -89,6 +90,7 @@ export default function App() {
         <Route path="/corpus" element={<Corpus />} />
         <Route path="/community" element={<Community />} />
         <Route path="/packs" element={<Packs />} />
+        <Route path="/offline-vocab" element={<OfflineVocab />} />
         <Route path="/word-sentence" element={<WordSentence />} />
         <Route path="/writing" element={<Writing />} />
         <Route path="/listening" element={<Listening />} />

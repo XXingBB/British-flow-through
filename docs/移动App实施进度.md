@@ -72,6 +72,15 @@
 - 设置页新增「全部功能」入口网格（测评/模考/语法/错题/英译汉/语料/社区/行业词包/词连句/听力/口语/规划/积分/数据），底部 5 Tab 之外的模块均可到达。
 - ego-browser 视口验证：768×900 平板（aside=none、header=block、bottom=block）、390×844 手机（aside=none、header=block、「全部功能/每日提醒」均可见）。
 
+## M2 客户端离线（本轮新增，Web 回退实现）
+- 新增 `web/src/offline/`：
+  - `store.ts`：账号隔离的本地存储抽象（Web 回退 localStorage；原生后续替换 SQLite 插件）
+  - `packs.ts`：词包下载（packs→manifest→分片）并本地保存（约 3992 词/考研）
+  - `service.ts`：离线会话、评分 outbox、本地投影、同步 worker（push `/mobile/v1/sync/events`、应用 receipts/currentProgress、更新 expectedSeq）
+- 新增页面 `/offline-vocab`（离线背词 B 实验）：下载/更新词包 → 开始学习 → 四档评分本机立即翻词（显示待同步）→「立即同步」。
+- 端到端实测（ego-browser）：下载 **3992 词** → 评分 2 次（待同步 2）→ 同步后 **待同步 0**，服务端返回 **APPLIED,APPLIED**。
+- **未完成**：原生 SQLite 事务/迁移、完整 SRS 本地投影与 due、outbox 崩溃恢复、冲突可见化、词包删除/更新 epoch 流程。
+
 ## 下一阶段（建议顺序）
 - M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
 - M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。
