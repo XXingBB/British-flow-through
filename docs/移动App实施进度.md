@@ -66,6 +66,12 @@
 - **Web 与 App 一致性**：Web 旧评分 `/api/vocab/:id/review` 现在也推进 `progress_version` 与用户 `revision` 并写入 `mobile_vocab_changes`，App 增量拉取可见 Web 的评分。
 - 验证：Web 评分后 `sync/state` revision 3→4，`sync/changes` 包含该 wordId；设置页提醒卡渲染正常。
 
+## M4 响应式与触达（本轮新增）
+- 导航断点改为 **lg(1024px)**：手机/平板（<1024）使用顶部栏 + 底部 5 Tab，不再强制 256px 侧栏；桌面 ≥1024 显示侧栏。
+- 触控与输入：`.btn` 最小高度 44px；`.input` 字号 16px（避免 iOS 自动缩放）；底部导航项最小高度 52px。
+- 设置页新增「全部功能」入口网格（测评/模考/语法/错题/英译汉/语料/社区/行业词包/词连句/听力/口语/规划/积分/数据），底部 5 Tab 之外的模块均可到达。
+- ego-browser 视口验证：768×900 平板（aside=none、header=block、bottom=block）、390×844 手机（aside=none、header=block、「全部功能/每日提醒」均可见）。
+
 ## 下一阶段（建议顺序）
 - M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
 - M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。

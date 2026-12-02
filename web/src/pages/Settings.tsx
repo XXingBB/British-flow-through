@@ -104,6 +104,16 @@ export default function Settings() {
         <button onClick={save} disabled={busy} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : '保存设置'}</button>
       </div>
 
+      {/* 全部功能 */}
+      <div className="card p-5">
+        <div className="section-title mb-3">全部功能</div>
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          {[['/assessment', '能力测评'], ['/mock', '模考'], ['/grammar', '语法图谱'], ['/wrong', '错题本'], ['/translation', '英译汉'], ['/corpus', '语料库'], ['/community', '社区'], ['/packs', '行业词包'], ['/word-sentence', '词连句'], ['/listening', '听力'], ['/speaking', '口语'], ['/plan', '学习规划'], ['/rewards', '积分中心'], ['/stats', '数据']].map(([to, label]) => (
+            <button key={to} onClick={() => nav(to)} className="rounded-xl bg-slate-50 hover:bg-slate-100 p-3 text-xs font-medium text-slate-600 min-h-[44px]">{label}</button>
+          ))}
+        </div>
+      </div>
+
       {/* 每日提醒 */}
       <div className="card p-5">
         <div className="section-title mb-1">每日学习提醒（App）</div>
