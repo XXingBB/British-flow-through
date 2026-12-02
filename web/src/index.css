@@ -54,3 +54,17 @@ body {
 
 @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
 .animate-floaty { animation: floaty 4s ease-in-out infinite; }
+
+button:focus-visible, a:focus-visible {
+  outline: 3px solid #355df5;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

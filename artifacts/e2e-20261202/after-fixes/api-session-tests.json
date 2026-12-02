@@ -1,0 +1,399 @@
+{
+  "source": "web/src/api.ts",
+  "startedAt": "2026-12-02T03:12:49.072Z",
+  "runtime": "v26.13.1",
+  "method": "TypeScript transpileModule + isolated Node vm with fake browser globals and deterministic fetch responses",
+  "realNetworkCalls": 0,
+  "cases": [
+    {
+      "id": "SESSION-01",
+      "name": "离线fetch失败保留登录且不刷新令牌",
+      "status": "PASS",
+      "ms": 1,
+      "detail": {
+        "tokenPreserved": true,
+        "offlineMessage": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/profile/summary",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 1,
+        "refreshCount": 0,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-02",
+      "name": "refresh返回500保留登录且不误报过期",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "tokenPreserved": true,
+        "returnedStatus": 500
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/stats/overview",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 2,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-03",
+      "name": "401后轮换令牌并重试成功",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "retrySucceeded": true,
+        "rotatedTokenUsedByRetry": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/stats/overview",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/stats/overview",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 3,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-04",
+      "name": "两并发401共享同一在途refresh",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "bothSucceeded": true,
+        "originalRequests": 2
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/one",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/two",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/one",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/two",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 5,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-05",
+      "name": "迟到401使用同会话已轮换令牌而不再次refresh",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "lateRequestSucceeded": true,
+        "secondRefreshAvoided": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/late",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/first",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/first",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/late",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 5,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-06",
+      "name": "同会话token轮换后旧200响应仍可接受",
+      "status": "PASS",
+      "ms": 1,
+      "detail": {
+        "sameIdentityOld200Accepted": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/old-ok",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/rotate",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/rotate",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 4,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-07",
+      "name": "切换账号后旧A的200响应拒绝且保留B",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "oldResponseRejected": true,
+        "newAccountPreserved": true,
+        "oldResponseStatus": 200
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/old-account",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 1,
+        "refreshCount": 0,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-08",
+      "name": "切换账号后旧A的401响应拒绝且保留B",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "oldResponseRejected": true,
+        "newAccountPreserved": true,
+        "oldResponseStatus": 401
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/old-account",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 1,
+        "refreshCount": 0,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-09",
+      "name": "旧refresh的JSON解析跨登录延迟不会覆盖新账号",
+      "status": "PASS",
+      "ms": 1,
+      "detail": {
+        "delayedRefreshRejected": true,
+        "newAccountPreserved": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/old-account",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 2,
+        "refreshCount": 1,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-10",
+      "name": "旧成功响应JSON解析跨登录延迟也拒绝",
+      "status": "PASS",
+      "ms": 1,
+      "detail": {
+        "delayedSuccessRejected": true,
+        "newAccountPreserved": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/slow-json",
+            "method": "GET",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 1,
+        "refreshCount": 0,
+        "events": []
+      }
+    },
+    {
+      "id": "SESSION-11",
+      "name": "成功写操作各派发一次积分事件，GET与失败写操作不派发",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "successfulMutations": 3,
+        "pointsEvents": 3,
+        "excludedGetAndFailedMutation": true
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/read",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/write",
+            "method": "POST",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/write",
+            "method": "PUT",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/write",
+            "method": "DELETE",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/fail",
+            "method": "POST",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 5,
+        "refreshCount": 0,
+        "events": [
+          {
+            "type": "bft:points-changed",
+            "balance": 42
+          },
+          {
+            "type": "bft:points-changed",
+            "balance": 42
+          },
+          {
+            "type": "bft:points-changed",
+            "balance": 42
+          }
+        ]
+      }
+    },
+    {
+      "id": "SESSION-12",
+      "name": "refresh确认为401才清除登录并派发一次过期事件",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "confirmedExpiryCleared": true,
+        "expiryEvents": 1
+      },
+      "evidence": {
+        "requests": [
+          {
+            "url": "/api/expired",
+            "method": "GET",
+            "credentials": "include"
+          },
+          {
+            "url": "/api/auth/refresh",
+            "method": "POST",
+            "credentials": "include"
+          }
+        ],
+        "requestCount": 2,
+        "refreshCount": 1,
+        "events": [
+          {
+            "type": "bft:auth-expired"
+          }
+        ]
+      }
+    }
+  ],
+  "updatedAt": "2026-12-02T03:12:49.206Z",
+  "summary": {
+    "total": 12,
+    "pass": 12,
+    "fail": 0
+  },
+  "completedAt": "2026-12-02T03:12:49.206Z"
+}

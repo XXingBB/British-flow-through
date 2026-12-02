@@ -20,7 +20,8 @@ function genCode() {
 // 发送验证码
 router.post('/send-code', async (req, res) => {
   const { email, purpose = 'register' } = req.body || {}
-  if (!EMAIL_RE.test(email || '')) return res.status(400).json({ error: '邮箱格式不正确' })
+  if (typeof email !== 'string' || !EMAIL_RE.test(email)) return res.status(400).json({ error: '邮箱格式不正确' })
+  if (!['register', 'reset'].includes(purpose)) return res.status(400).json({ error: '验证码用途不正确' })
 
   const last = db.prepare('SELECT * FROM email_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(email)
   if (last && Date.now() - last.created_at < 60 * 1000) {
@@ -52,9 +53,10 @@ router.post('/send-code', async (req, res) => {
 // 注册
 router.post('/register', (req, res) => {
   const { email, code, password, nickname, inviteCode } = req.body || {}
-  if (!EMAIL_RE.test(email || '')) return res.status(400).json({ error: '邮箱格式不正确' })
+  if (typeof email !== 'string' || !EMAIL_RE.test(email)) return res.status(400).json({ error: '邮箱格式不正确' })
   if (!code) return res.status(400).json({ error: '请输入验证码' })
-  if (!password || password.length < 6) return res.status(400).json({ error: '密码至少 6 位' })
+  if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ error: '密码至少 6 位' })
+  if (nickname != null && typeof nickname !== 'string') return res.status(400).json({ error: '昵称必须为文本' })
 
   const rec = db.prepare('SELECT * FROM email_codes WHERE email = ? AND purpose = ? AND used = 0 ORDER BY created_at DESC LIMIT 1')
     .get(email, 'register')
@@ -92,7 +94,7 @@ router.post('/register', (req, res) => {
 // 登录
 router.post('/login', (req, res) => {
   const { email, password } = req.body || {}
-  if (!EMAIL_RE.test(email || '') || !password) return res.status(400).json({ error: '请输入邮箱和密码' })
+  if (typeof email !== 'string' || !EMAIL_RE.test(email) || typeof password !== 'string' || !password) return res.status(400).json({ error: '请输入邮箱和密码' })
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email)
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: '邮箱或密码错误' })

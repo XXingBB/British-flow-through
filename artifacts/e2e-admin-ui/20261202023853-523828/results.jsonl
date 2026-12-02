@@ -1,0 +1,42 @@
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:53.498Z","id":"RUNNER-START","name":"独立后台UI测试运行","status":"INFO","detail":{"origin":"http://127.0.0.1:4410","taskSpaceId":3,"page":"p2","output":"D:\\Git_Ku\\British-flow-through\\artifacts\\e2e-admin-ui\\20261202023853-523828","prefix":"UIADMIN-20261202023853-523828"}}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.142Z","id":"UI-ADMIN01","name":"管理员真实登录并访问后台","status":"PASS","detail":{"role":"admin","url":"http://127.0.0.1:4410/admin"},"ms":643}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.181Z","id":"UI-ADMIN02","name":"运营总览完整展示有效统计","status":"PASS","detail":{"sections":7,"trendDays":14},"ms":39}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.299Z","id":"UI-ADMIN03","name":"真实切换数据集管理Tab","status":"PASS","ms":117}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.418Z","id":"UI-ADMIN04","name":"真实切换官网内容Tab","status":"PASS","ms":119}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.518Z","id":"UI-ADMIN05","name":"真实切换用户管理Tab","status":"PASS","ms":99}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.589Z","id":"UI-ADMIN06","name":"真实切换社区管理Tab","status":"PASS","ms":70}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.674Z","id":"UI-ADMIN07","name":"真实切换订单管理Tab","status":"PASS","ms":85}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:54.832Z","id":"UI-ADMIN08","name":"订单列表与刷新","status":"PASS","detail":{"orders":18,"search":"not provided by product; not covered"},"ms":157}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.004Z","id":"UI-ADMIN39","name":"管理弹窗具备dialog语义且打开后焦点进入","status":"PASS","detail":{"dialog":true,"inModal":true,"activeTag":"BUTTON"},"ms":3}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.014Z","id":"UI-ADMIN40","name":"管理弹窗Tab焦点限制在弹窗中","status":"PASS","detail":{"inModal":true,"text":""},"ms":10}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.030Z","id":"UI-ADMIN09","name":"Escape关闭管理弹窗","status":"PASS","ms":16}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.461Z","id":"UI-ADMIN10","name":"新建本次唯一用户并持久保存目标分580","status":"PASS","detail":{"id":51,"email":"uiadmin-20261202023853-523828@example.test","targetScore":"580"},"ms":371}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.648Z","id":"UI-ADMIN11","name":"按本次唯一邮箱搜索用户","status":"PASS","ms":184}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:55.892Z","id":"UI-ADMIN12","name":"用户详情展示身份与学习统计","status":"PASS","ms":244}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:56.106Z","id":"UI-ADMIN13","name":"编辑回填既有目标分580","status":"PASS","ms":3}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:56.306Z","id":"UI-ADMIN14","name":"只改昵称后既有目标分保持580","status":"PASS","ms":199}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:56.660Z","id":"UI-ADMIN15","name":"授予与撤销本人创建用户的管理员角色","status":"PASS","ms":351}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:56.742Z","id":"UI-ADMIN16","name":"取消删除确认保留本人测试用户","status":"PASS","ms":81}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:57.678Z","id":"UI-ADMIN17","name":"确认删除本人测试用户并核对持久结果","status":"PASS","detail":{"persistedDeletion":true},"ms":936}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:58.479Z","id":"UI-ADMIN18","name":"CSV模板真实下载并校验","status":"PASS","detail":{"filename":"words_template.csv","bytes":226},"ms":687}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:58.789Z","id":"UI-ADMIN19","name":"JSON模板真实下载并校验","status":"PASS","detail":{"filename":"words_template.json","bytes":449},"ms":310}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:58.897Z","id":"UI-ADMIN20","name":"展开与收起CSV/JSON示例","status":"PASS","ms":108}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:58.971Z","id":"UI-ADMIN21","name":"空数据集导入名称必填提示","status":"PASS","ms":73}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:59.206Z","id":"UI-ADMIN22","name":"CSV真实文件上传并导入2条词汇","status":"PASS","detail":{"id":"ds-mx5iolptfip","name":"UIADMIN-20261202023853-523828 CSV","count":2},"ms":235}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:59.417Z","id":"UI-ADMIN23","name":"CSV数据集真实预览中文词汇","status":"PASS","ms":210}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:59.711Z","id":"UI-ADMIN24","name":"JSON真实文件上传并导入2条词汇","status":"PASS","detail":{"id":"ds-mx5iom41p64","name":"UIADMIN-20261202023853-523828 JSON","count":2},"ms":248}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:59.917Z","id":"UI-ADMIN25","name":"JSON数据集真实预览中文词汇","status":"PASS","ms":206}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:38:59.975Z","id":"UI-ADMIN26","name":"系统数据集无删除入口","status":"PASS","ms":10}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:00.903Z","id":"UI-ADMIN27","name":"确认删除本人导入数据集 UIADMIN-20261202023853-523828 JSON","status":"PASS","detail":{"persistedDeletion":true},"ms":928}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:01.806Z","id":"UI-ADMIN41","name":"确认删除本人导入数据集 UIADMIN-20261202023853-523828 CSV","status":"PASS","detail":{"persistedDeletion":true},"ms":903}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:02.196Z","id":"UI-ADMIN28","name":"新增启用公告并核对公开site API","status":"PASS","detail":{"id":10,"title":"UIADMIN-20261202023853-523828 公告"},"ms":282}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:02.424Z","id":"UI-ADMIN29","name":"公告编辑后公开内容更新","status":"PASS","ms":225}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:02.695Z","id":"UI-ADMIN30","name":"停用公告联动公开API","status":"PASS","ms":268}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:02.951Z","id":"UI-ADMIN31","name":"重新启用公告联动公开API","status":"PASS","ms":253}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:03.848Z","id":"UI-ADMIN32","name":"确认删除本人公告并核对持久结果","status":"PASS","detail":{"persistedDeletion":true},"ms":894}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:04.293Z","id":"UI-ADMIN33","name":"管理员前台真实发布本次测试帖","status":"PASS","detail":{"id":31,"content":"UIADMIN-20261202023853-523828 本人测试帖：仅用于隐藏、恢复与删除验证。"},"ms":445}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:04.850Z","id":"UI-ADMIN34","name":"按唯一内容搜索本人测试帖","status":"PASS","ms":218}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:05.113Z","id":"UI-ADMIN35","name":"隐藏测试帖并核对前台feed","status":"PASS","ms":262}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:05.401Z","id":"UI-ADMIN36","name":"取消隐藏测试帖并核对前台feed","status":"PASS","ms":287}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:05.814Z","id":"UI-ADMIN38","name":"作者搜索与无结果状态","status":"PASS","ms":412}
+{"runId":"20261202023853-523828","at":"2026-12-02T02:39:06.835Z","id":"UI-ADMIN37","name":"确认删除本人帖子并核对持久结果","status":"PASS","detail":{"persistedDeletion":true},"ms":1020}

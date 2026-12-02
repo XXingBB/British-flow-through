@@ -58,6 +58,7 @@ export function createApp({ adminMode = false } = {}) {
   app.use('/api/admin', adminRoutes)
   app.use('/api', payRoutes)
   app.use('/api', coreRoutes)
+  app.use('/api', (req, res) => res.status(404).json({ error: '接口不存在' }))
 
   const dist = path.join(config.root, 'web', 'dist')
   if (fs.existsSync(dist)) {
@@ -68,7 +69,8 @@ export function createApp({ adminMode = false } = {}) {
 
   app.use((err, req, res, next) => {
     console.error('[error]', err)
-    res.status(500).json({ error: '服务器内部错误' })
+    const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500
+    res.status(status).json({ error: status === 500 ? '服务器内部错误' : err.message })
   })
   return app
 }

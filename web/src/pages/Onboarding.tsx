@@ -16,6 +16,7 @@ const ACCENTS = [
   { key: 'american', name: '美式发音', desc: 'General American', emoji: '🇺🇸' },
   { key: 'standard', name: '标准英语', desc: 'International / Neutral', emoji: '🌐' },
 ]
+const defaultAccent = (exam: string) => exam === 'ielts' ? 'british' : exam === 'toefl' ? 'american' : 'standard'
 
 export default function Onboarding() {
   const { user, setUser } = useAuth()
@@ -24,10 +25,12 @@ export default function Onboarding() {
   const [exam, setExam] = useState(user?.examGoal || 'cet4')
   const [target, setTarget] = useState(user?.targetScore || '')
   const [date, setDate] = useState(user?.examDate || '')
-  const [accent, setAccent] = useState(user?.accent || 'standard')
+  const [accent, setAccent] = useState(user?.examGoal ? user.accent : defaultAccent(user?.examGoal || 'cet4'))
+  const [accentChosen, setAccentChosen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function finish() {
+    if (busy) return
     setBusy(true)
     try {
       const d = await api.post('/user/onboarding', { examGoal: exam, targetScore: target, examDate: date, accent })
@@ -59,7 +62,7 @@ export default function Onboarding() {
               <p className="muted mb-5">系统会据此推荐默认词库与口音。</p>
               <div className="grid sm:grid-cols-2 gap-3">
                 {EXAMS.map((e) => (
-                  <button key={e.key} onClick={() => setExam(e.key)}
+                  <button key={e.key} onClick={() => { setExam(e.key); if (!accentChosen) setAccent(defaultAccent(e.key)) }}
                     className={`text-left rounded-2xl border-2 p-4 transition ${exam === e.key ? 'border-brand-500 bg-brand-50/60' : 'border-slate-100 hover:border-slate-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900">{EXAM_LABEL[e.key]}</span>
@@ -78,12 +81,12 @@ export default function Onboarding() {
               <p className="muted mb-5">用于估算学习周期与每日任务量（可随时修改）。</p>
               <div className="space-y-4">
                 <div>
-                  <label className="label">目标分数</label>
-                  <input className="input" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="如：六级 500 / 考研 70 / 雅思 6.5" />
+                  <label htmlFor="onboarding-target" className="label">目标分数</label>
+                  <input id="onboarding-target" className="input" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="如：六级 500 / 考研 70 / 雅思 6.5" />
                 </div>
                 <div>
-                  <label className="label">考试日期</label>
-                  <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                  <label htmlFor="onboarding-date" className="label">考试日期</label>
+                  <input id="onboarding-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
                 <div className="rounded-xl bg-brand-50 text-brand-700 text-sm p-4 flex items-start gap-2">
                   <Icon name="sparkles" className="w-4 h-4 mt-0.5 shrink-0" />
@@ -99,7 +102,7 @@ export default function Onboarding() {
               <p className="muted mb-5">影响听力与跟读素材。可随时切换。</p>
               <div className="grid sm:grid-cols-3 gap-3">
                 {ACCENTS.map((a) => (
-                  <button key={a.key} onClick={() => setAccent(a.key)}
+                  <button key={a.key} onClick={() => { setAccent(a.key); setAccentChosen(true) }}
                     className={`rounded-2xl border-2 p-4 text-center transition ${accent === a.key ? 'border-brand-500 bg-brand-50/60' : 'border-slate-100 hover:border-slate-200'}`}>
                     <div className="text-3xl mb-1">{a.emoji}</div>
                     <div className="font-bold text-slate-900 text-sm">{a.name}</div>
@@ -112,7 +115,7 @@ export default function Onboarding() {
           )}
 
           <div className="flex items-center justify-between mt-7">
-            <button onClick={() => (step === 0 ? nav('/') : setStep(step - 1))} className="btn-ghost">
+            <button onClick={() => (step === 0 ? finish() : setStep(step - 1))} disabled={busy} className="btn-ghost">
               {step === 0 ? '稍后再说' : '上一步'}
             </button>
             {step < 2 ? (

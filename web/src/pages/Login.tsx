@@ -103,18 +103,18 @@ export default function Login() {
             </div>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="label">邮箱</label>
+                <label htmlFor="auth-email" className="label">邮箱</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><Icon name="mail" className="w-[18px] h-[18px]" /></span>
-                  <input className="input pl-11" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@qq.com" required />
+                  <input id="auth-email" name="email" autoComplete="email" className="input pl-11" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@qq.com" required />
                 </div>
               </div>
               {mode === 'register' && (
                 <>
                   <div>
-                    <label className="label">验证码</label>
+                    <label htmlFor="auth-code" className="label">验证码</label>
                     <div className="flex gap-2">
-                      <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 位验证码" maxLength={6} required />
+                      <input id="auth-code" name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 位验证码" maxLength={6} required />
                       <button type="button" onClick={sendCode} disabled={sending || countdown > 0}
                         className="btn-soft whitespace-nowrap min-w-[110px]">
                         {sending ? <Spinner className="w-4 h-4" /> : countdown > 0 ? `${countdown}s` : '获取验证码'}
@@ -122,20 +122,20 @@ export default function Login() {
                     </div>
                   </div>
                   <div>
-                    <label className="label">昵称</label>
-                    <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="给自己起个名字（可选）" />
+                    <label htmlFor="auth-nickname" className="label">昵称</label>
+                    <input id="auth-nickname" name="nickname" autoComplete="nickname" maxLength={80} className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="给自己起个名字（可选）" />
                   </div>
                   <div>
-                    <label className="label">邀请码（可选）</label>
-                    <input className="input" value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="填写好友邀请码，双方都得积分" />
+                    <label htmlFor="auth-invite" className="label">邀请码（可选）</label>
+                    <input id="auth-invite" name="inviteCode" className="input" value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="填写好友邀请码，双方都得积分" />
                   </div>
                 </>
               )}
               <div>
-                <label className="label">密码</label>
+                <label htmlFor="auth-password" className="label">密码</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><Icon name="lock" className="w-[18px] h-[18px]" /></span>
-                  <input className="input pl-11" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 位" required />
+                  <input id="auth-password" name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={6} className="input pl-11" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 位" required />
                 </div>
               </div>
               <button className="btn-primary w-full !py-3 text-[15px]" disabled={busy}>

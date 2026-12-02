@@ -1,0 +1,60 @@
+{
+  "runId": "mx5j07tr08391c",
+  "total": 13,
+  "passed": 13,
+  "failed": 0,
+  "results": [
+    {
+      "name": "invalid profile dates and exam values reject; leap day is valid",
+      "status": "passed"
+    },
+    {
+      "name": "negative, decimal and nonnumeric pagination return400",
+      "status": "passed"
+    },
+    {
+      "name": "legacy weekday-string plan recovers seven task objects",
+      "status": "passed"
+    },
+    {
+      "name": "new rule generation contains seven executable days",
+      "status": "passed"
+    },
+    {
+      "name": "nested savepoint rollback preserves outer transaction",
+      "status": "passed"
+    },
+    {
+      "name": "failed feature persistence rolls back debit, log and usage",
+      "status": "passed"
+    },
+    {
+      "name": "failed bonus fulfilment rolls back redemption debit and history",
+      "status": "passed"
+    },
+    {
+      "name": "bonus redemption succeeds atomically and adds five legacy credits",
+      "status": "passed"
+    },
+    {
+      "name": "two independent DB workers cannot overdraw one feature balance",
+      "status": "passed"
+    },
+    {
+      "name": "word text fields and tags reject object coercion or invalid JSON",
+      "status": "passed"
+    },
+    {
+      "name": "deleted actor cannot recreate points after an awaited AI result",
+      "status": "passed"
+    },
+    {
+      "name": "deleted target word rejects delayed save without debit or orphan history",
+      "status": "passed"
+    },
+    {
+      "name": "two administrators concurrently deleting each other leave one valid actor",
+      "status": "passed"
+    }
+  ]
+}

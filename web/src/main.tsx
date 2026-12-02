@@ -18,11 +18,27 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 // PWA service worker
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((reg) => { reg.update().catch(() => {}) }).catch(() => {})
-    let refreshing = false
+    let reloadRequested = false
+    let reloaded = false
+    navigator.serviceWorker.register('/sw.js').then((reg) => {
+      const announce = () => window.dispatchEvent(new Event('bft:update-ready'))
+      if (reg.waiting) announce()
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) announce()
+        })
+      })
+      window.addEventListener('bft:apply-update', () => {
+        reloadRequested = true
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' })
+        else window.location.reload()
+      })
+      void reg.update().catch(() => {})
+    }).catch(() => {})
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return
-      refreshing = true
+      if (!reloadRequested || reloaded) return
+      reloaded = true
       window.location.reload()
     })
   })

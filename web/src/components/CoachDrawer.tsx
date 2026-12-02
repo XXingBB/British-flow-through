@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner } from './ui'
+import Dialog from './Dialog'
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
@@ -34,22 +35,19 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
   }
 
   return (
-    <>
-      {/* 遮罩（移动端） */}
-      <div className={`fixed inset-0 bg-black/30 z-40 md:hidden transition-opacity ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} onClick={onClose} />
-      <div className={`fixed z-50 bg-white shadow-2xl flex flex-col transition-transform duration-300
-        inset-x-0 bottom-0 top-14 rounded-t-3xl md:inset-auto md:top-auto md:right-6 md:bottom-6 md:w-[400px] md:h-[600px] md:rounded-3xl border border-slate-200
-        ${open ? 'translate-y-0 md:translate-y-0 md:scale-100' : 'translate-y-full md:translate-y-8 md:scale-95 md:opacity-0 md:pointer-events-none'}`}>
+    <Dialog open={open} onClose={onClose} id="bft-coach-dialog" labelledBy="bft-coach-title" initialFocusSelector="#bft-coach-input"
+      overlayClassName="fixed inset-0 bg-black/30 z-50"
+      className="absolute bg-white shadow-2xl flex flex-col animate-pop inset-x-0 bottom-0 top-14 rounded-t-3xl md:inset-auto md:right-6 md:bottom-6 md:w-[400px] md:h-[600px] md:max-h-[calc(100dvh-3rem)] md:rounded-3xl border border-slate-200">
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100">
           <div className="w-9 h-9 rounded-xl bg-brand-600 text-white grid place-items-center"><Icon name="bot" className="w-5 h-5" /></div>
           <div className="flex-1">
-            <div className="font-bold text-slate-900 leading-tight">AI-BFT</div>
+            <h2 id="bft-coach-title" className="font-bold text-slate-900 leading-tight">AI-BFT</h2>
             <div className="text-[11px] text-emerald-500 flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />随时为你答疑</div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400"><Icon name="x" /></button>
+          <button type="button" aria-label="关闭 AI-BFT 教练" onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400"><Icon name="x" /></button>
         </div>
 
-        <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/60">
+        <div ref={listRef} role="log" aria-label="与 AI-BFT 的对话" aria-live="polite" aria-relevant="additions text" className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/60">
           {msgs.map((m, i) => (
             <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap
@@ -70,16 +68,15 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
         )}
 
         <div className="p-3 border-t border-slate-100 safe-bottom">
-          <div className="text-[10px] text-slate-400 px-1 pb-1">超额度 2 积分/条</div>
+          <div className="text-[10px] text-slate-400 px-1 pb-1">每条消息消耗 2 积分</div>
           <div className="flex items-end gap-2">
-            <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+            <textarea id="bft-coach-input" aria-label="向 AI-BFT 提问" value={input} onChange={(e) => setInput(e.target.value)} rows={1}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
               placeholder="输入你的问题…"
               className="input resize-none max-h-28 py-2.5" />
-            <button onClick={() => send()} disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
+            <button type="button" aria-label="发送消息" onClick={() => send()} disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
           </div>
         </div>
-      </div>
-    </>
+    </Dialog>
   )
 }

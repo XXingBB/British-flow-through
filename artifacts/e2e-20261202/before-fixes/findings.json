@@ -1,0 +1,409 @@
+[
+  {
+    "id": "BFT-001",
+    "priority": "P1",
+    "title": "规则学习计划无任务且推荐写入500",
+    "apiGroup": "API-B01",
+    "browserIds": [
+      "UI-PLAN01",
+      "UI-PLAN02"
+    ],
+    "detail": "生成计划后显示7张空卡、任务入口0个；仍扣5积分；首页推荐加入计划500。",
+    "source": "server/src/ai.js:359；server/src/routes/core.routes.js:731",
+    "evidence": "screenshots/plan-empty-tasks.png"
+  },
+  {
+    "id": "BFT-002",
+    "priority": "P1",
+    "title": "拒绝的请求仍消耗积分",
+    "apiGroup": "API-B02",
+    "browserIds": [],
+    "detail": "空写作/翻译、空词连句、空教练/口语及不存在词条返回400/404后余额仍减少。",
+    "source": "server/src/routes/core.routes.js:171,212,299,358,776",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-003",
+    "priority": "P1",
+    "title": "旧AI加量包兑换失败后丢失积分",
+    "apiGroup": "API-B03",
+    "browserIds": [],
+    "detail": "后端仍提供旧商城商品；兑换500，余额870→820，未退款；日志确认ai_bonus列引用歧义。",
+    "source": "server/src/rewards.js:122；server/src/routes/core.routes.js:430",
+    "evidence": "observed-server-errors.txt"
+  },
+  {
+    "id": "BFT-004",
+    "priority": "P1",
+    "title": "前后台删除按钮均调用缺失方法",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-COM03",
+      "UI-ADMIN17",
+      "UI-ADMIN27",
+      "UI-ADMIN32",
+      "UI-ADMIN37"
+    ],
+    "detail": "社区本人删帖和后台删用户/数据集/公告/帖子真实点击失败，toast为M.del或M.delete is not a function，记录仍在。词条删除同根因仅静态确定。",
+    "source": "web/src/api.ts:100；web/src/pages/Admin.tsx:86；web/src/pages/Community.tsx:28",
+    "evidence": "screenshots/admin-user-delete-failed.png"
+  },
+  {
+    "id": "BFT-005",
+    "priority": "P1",
+    "title": "管理员仅改昵称也清空用户目标分",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-ADMIN13",
+      "UI-ADMIN14"
+    ],
+    "detail": "创建目标分580→打开编辑为空→只改昵称保存后详情targetScore变空字符串。",
+    "source": "web/src/pages/Admin.tsx:88",
+    "evidence": "admin-created-user-after.json"
+  },
+  {
+    "id": "BFT-006",
+    "priority": "P2",
+    "title": "模考历史入口404",
+    "apiGroup": "API-B04",
+    "browserIds": [],
+    "detail": "已有模考记录仍返回试卷不存在，静态参数路由抢先匹配attempts。",
+    "source": "server/src/routes/core.routes.js:538,593",
+    "evidence": "api-findings.md"
+  },
+  {
+    "id": "BFT-007",
+    "priority": "P2",
+    "title": "积分结果与界面余额未同步",
+    "apiGroup": "API-B05",
+    "browserIds": [
+      "UI-BALANCE01"
+    ],
+    "detail": "API返回奖励前余额975、实际990；浏览器写作后侧栏150、实际155，切路由才刷新。两处状态同步问题分别定位。",
+    "source": "server/src/routes/core.routes.js:191；web/src/components/Layout.tsx:60",
+    "evidence": "screenshots/writing-legacy-quota.png"
+  },
+  {
+    "id": "BFT-008",
+    "priority": "P2",
+    "title": "自定义写作题目未保存在历史",
+    "apiGroup": "API-B06",
+    "browserIds": [],
+    "detail": "自定义题目参与批改，但prompt_text为空，历史无法回看原题。",
+    "source": "server/src/routes/core.routes.js:177,186",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-009",
+    "priority": "P2",
+    "title": "托福/雅思听力数据为空",
+    "apiGroup": "API-B07",
+    "browserIds": [],
+    "detail": "两个受支持考试目标的听力API返回空items；四级/六级/考研有内容。UI当前只提供三个词库Tab，不能声称托福/雅思听力已实现。",
+    "source": "server/src/seed.js:139；server/src/routes/core.routes.js:341",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-010",
+    "priority": "P2",
+    "title": "未回答的口语会话也评分收费",
+    "apiGroup": "API-B08",
+    "browserIds": [],
+    "detail": "0词会话仍给发音70、雅思5.5–6.0，写入记录并发奖励。",
+    "source": "server/src/routes/core.routes.js:369；server/src/ai.js:300",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-011",
+    "priority": "P2",
+    "title": "用户考试和日期缺少输入校验",
+    "apiGroup": "API-B09",
+    "browserIds": [],
+    "detail": "unknown-exam/not-a-date保存成功。真实键盘日期修改保存已通过，不能误写为正常日期控件损坏。",
+    "source": "server/src/routes/core.routes.js:29",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-012",
+    "priority": "P2",
+    "title": "12个分页入口负参数导致500",
+    "apiGroup": "API-B10",
+    "browserIds": [],
+    "detail": "词库、历史、统计和后台列表缺少limit/offset/days下界校验，PG LIMIT/OFFSET错误向上冒泡。",
+    "source": "server/src/routes/core.routes.js:59；server/src/routes/admin.routes.js:80",
+    "evidence": "api-findings.md"
+  },
+  {
+    "id": "BFT-013",
+    "priority": "P2",
+    "title": "不存在对象仍可点赞/加入/掌握",
+    "apiGroup": "API-B11",
+    "browserIds": [],
+    "detail": "不存在帖子、小组、行业词返回200并写入孤立关联。",
+    "source": "server/src/routes/core.routes.js:829,845,879",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-014",
+    "priority": "P2",
+    "title": "删除用户后遗留关联数据",
+    "apiGroup": "API-B12",
+    "browserIds": [],
+    "detail": "refresh_tokens、orders、submit_events未清理；已删除身份认证会失效，未发现其仍可登录。订单审计保留需明确匿名化或软删策略。",
+    "source": "server/src/routes/admin.routes.js:159",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-015",
+    "priority": "P2",
+    "title": "学员删帖未清理点赞关联",
+    "apiGroup": "API-B13",
+    "browserIds": [],
+    "detail": "接口删除本人帖子后其他用户post_likes遗留；后台删除接口有清理。",
+    "source": "server/src/routes/core.routes.js:837",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-016",
+    "priority": "P2",
+    "title": "类型和必填边界处理不完整",
+    "apiGroup": "API-B14",
+    "browserIds": [],
+    "detail": "数值写作text导致500并扣10；管理员可把word编辑为空；负会员天数仍开通。",
+    "source": "server/src/routes/core.routes.js:174,440；server/src/routes/admin.routes.js:225",
+    "evidence": "api-findings.md"
+  },
+  {
+    "id": "BFT-017",
+    "priority": "P3",
+    "title": "未知API错误契约不统一",
+    "apiGroup": "API-B15",
+    "browserIds": [],
+    "detail": "未知/api路径返回HTML404，其他接口是JSON错误。",
+    "source": "server/src/app.js",
+    "evidence": "api-results.md"
+  },
+  {
+    "id": "BFT-018",
+    "priority": "P2",
+    "title": "目标设置的稍后再说无效",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-005"
+    ],
+    "detail": "新注册账号点击后经首页守卫重定向回/onboarding，无法稍后设置。",
+    "source": "web/src/pages/Onboarding.tsx:115；web/src/App.tsx:46",
+    "evidence": "browser-03.mjs"
+  },
+  {
+    "id": "BFT-019",
+    "priority": "P2",
+    "title": "词典无扩展数据时点击无反馈",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-V5"
+    ],
+    "detail": "固定cet6-0001返回meta=null；点击详情没有展开也没有空数据提示。有扩展数据的词典可正常打开。",
+    "source": "web/src/pages/Vocab.tsx:153",
+    "evidence": "screenshots/dictionary-no-feedback.png"
+  },
+  {
+    "id": "BFT-020",
+    "priority": "P2",
+    "title": "只做段落也提示整套词连句完成",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-S04"
+    ],
+    "detail": "跳第3步提交后显示完成整套，前两步未完成；第3步结果被用作allDone。",
+    "source": "web/src/pages/WordSentence.tsx:61",
+    "evidence": "screenshots/sentence-paragraph.png"
+  },
+  {
+    "id": "BFT-021",
+    "priority": "P2",
+    "title": "模考返回题库不更新刚提交成绩",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-MOCK03"
+    ],
+    "detail": "完整16题模考判分通过，点击返回题库没有最佳成绩；重新加载才获取。",
+    "source": "web/src/pages/Mock.tsx:159",
+    "evidence": "browser-10.mjs"
+  },
+  {
+    "id": "BFT-022",
+    "priority": "P2",
+    "title": "听力忽略已保存口音偏好",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-L01"
+    ],
+    "detail": "账号保存美式，打开听力却选中英式；手工五口音切换与四档变速通过。",
+    "source": "web/src/pages/Listening.tsx:19",
+    "evidence": "browser-13.mjs"
+  },
+  {
+    "id": "BFT-023",
+    "priority": "P2",
+    "title": "字幕遮挡仍显示当前原文",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-L03"
+    ],
+    "detail": "遮挡只影响非当前句，当前列表项及跟读卡保留完整英语，降低盲听练习效果。",
+    "source": "web/src/pages/Listening.tsx:145,159",
+    "evidence": "screenshots/listening-subtitle-leak.png"
+  },
+  {
+    "id": "BFT-024",
+    "priority": "P2",
+    "title": "口语切场景残留旧输入",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-SP02"
+    ],
+    "detail": "雅思未发送的草稿在切英文面试后仍留在输入框。",
+    "source": "web/src/pages/Speaking.tsx:30",
+    "evidence": "browser-13.mjs"
+  },
+  {
+    "id": "BFT-025",
+    "priority": "P2",
+    "title": "离开写作页无提示丢失草稿",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-DRAFT01"
+    ],
+    "detail": "写入未提交作文→数据页→返回写作，输入清空，无离开确认和恢复入口。",
+    "source": "web/src/pages/Writing.tsx:23",
+    "evidence": "browser-15.mjs"
+  },
+  {
+    "id": "BFT-026",
+    "priority": "P2",
+    "title": "写作计费文案与纯积分模型不一致",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-W03"
+    ],
+    "detail": "显示本月批改额度1/（分母为空）、超额度10积分，服务端实际已纯积分按次收费。",
+    "source": "web/src/pages/Writing.tsx:59；web/src/featureCosts.ts；server/src/features.js:27",
+    "evidence": "screenshots/writing-legacy-quota.png"
+  },
+  {
+    "id": "BFT-027",
+    "priority": "P2",
+    "title": "手机邀请复制按钮在屏外",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M25"
+    ],
+    "detail": "375px屏幕按钮left389/right433，320px也不可见；外层隐藏横溢掩盖缺陷。",
+    "source": "web/src/pages/Rewards.tsx:123；web/src/components/Layout.tsx:108",
+    "evidence": "screenshots/responsive-rewards-invite-clipped-375-final.png"
+  },
+  {
+    "id": "BFT-028",
+    "priority": "P2",
+    "title": "320px首页右列卡片被裁切",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M28"
+    ],
+    "detail": "稳定截图右侧卡片超屏；整页scrollWidth正常不代表内部内容完整。",
+    "source": "web/src/pages/Dashboard.tsx:127；web/src/components/Layout.tsx:108",
+    "evidence": "screenshots/responsive-home-cards-clipped-320-final.png"
+  },
+  {
+    "id": "BFT-029",
+    "priority": "P2",
+    "title": "320px数据雷达和统计内容裁切",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M31"
+    ],
+    "detail": "固定300px雷达right337，卡片right358，主区scrollWidth366但页面被隐藏裁切。",
+    "source": "web/src/pages/Stats.tsx:66；web/src/components/Layout.tsx:108",
+    "evidence": "screenshots/responsive-stats-radar-clipped-320-final.png"
+  },
+  {
+    "id": "BFT-030",
+    "priority": "P2",
+    "title": "320px通知浮层左裁56px",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M34"
+    ],
+    "detail": "浮层宽320右对齐按钮，left=-56/right264，标题与内容左侧超屏。",
+    "source": "web/src/components/NotificationBell.tsx:27",
+    "evidence": "screenshots/mobile-notification-clipping-320.png"
+  },
+  {
+    "id": "BFT-031",
+    "priority": "P2",
+    "title": "关闭教练的屏外控件仍进入Tab顺序",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M32"
+    ],
+    "detail": "375px关闭抽屉后按Tab进入屏外关闭按钮，top827>812。",
+    "source": "web/src/components/CoachDrawer.tsx:42",
+    "evidence": "mobile-hidden-drawer-keyboard.json"
+  },
+  {
+    "id": "BFT-032",
+    "priority": "P2",
+    "title": "教练与管理弹窗缺少键盘和对话语义",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-COACH02",
+      "UI-M33",
+      "UI-ADMIN09",
+      "UI-ADMIN39",
+      "UI-ADMIN40"
+    ],
+    "detail": "Escape不能关闭；后台role=dialog缺失，焦点仍在遮罩后编辑/设为管理员；教练同样缺dialog语义。",
+    "source": "web/src/components/CoachDrawer.tsx:39；web/src/pages/Admin.tsx:24",
+    "evidence": "admin-modal-a11y.txt"
+  },
+  {
+    "id": "BFT-033",
+    "priority": "P2",
+    "title": "表单标签和图标按钮可访问名称缺失",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-M04",
+      "UI-M35",
+      "UI-A11Y01",
+      "UI-A11Y02"
+    ],
+    "detail": "邮箱/密码与设置4个控件没有关联label；全局3个纯图标按钮无aria-label/title。",
+    "source": "web/src/pages/Login.tsx:106；web/src/pages/Settings.tsx:61；web/src/components/Layout.tsx:129",
+    "evidence": "mobile-settings-labels.json"
+  },
+  {
+    "id": "BFT-034",
+    "priority": "P2",
+    "title": "离线刷新缓存首页丢失登录视图",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-PWA02"
+    ],
+    "detail": "API网络失败被当未登录，跳/login；token仍在，恢复网络立即恢复身份。",
+    "source": "web/src/store.tsx:20；web/src/App.tsx:45",
+    "evidence": "screenshots/pwa-offline-cached-home.png"
+  },
+  {
+    "id": "BFT-035",
+    "priority": "P2",
+    "title": "离线进入数据页空白且无重试",
+    "apiGroup": null,
+    "browserIds": [
+      "UI-PWA05"
+    ],
+    "detail": "登录后断网真实点数据，/stats mainChildren=0/mainText为空，无错误提示。",
+    "source": "web/src/pages/Stats.tsx:14,19",
+    "evidence": "screenshots/pwa-offline-stats-blank.png"
+  }
+]

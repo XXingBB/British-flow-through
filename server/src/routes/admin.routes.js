@@ -6,9 +6,29 @@ import { getMembership, getPoints } from '../rewards.js'
 import { todayStr } from '../srs.js'
 import bcrypt from 'bcryptjs'
 import { regionOf } from '../geo.js'
+import { validatePagination, validateProfileFields, validateWordFields, EXAMS } from '../validation.js'
+import { withAdminTarget } from '../record-locks.js'
 
 const router = express.Router()
-router.use(requireAuth, requireAdmin)
+router.use(requireAuth, requireAdmin, validatePagination)
+
+function updateRole(user, role, adminCount) {
+  if (user.role === 'admin' && role !== 'admin') {
+    if (adminCount <= 1) throw Object.assign(new Error('至少保留一个管理员'), { status: 400 })
+  }
+  db.prepare('UPDATE users SET role=? WHERE id=?').run(role, user.id)
+}
+
+function removeWord(id) {
+  if (!db.prepare('SELECT id FROM words WHERE id=? FOR UPDATE').get(id)) return
+  db.prepare('DELETE FROM user_word_progress WHERE word_id=?').run(id)
+  db.prepare('DELETE FROM review_logs WHERE word_id=?').run(id)
+  db.prepare('DELETE FROM word_meta WHERE word_id=?').run(id)
+  db.prepare("DELETE FROM wrong_questions WHERE source='vocab' AND ref_id=?").run(id)
+  // Preserve the learner's written history while removing its live word link.
+  db.prepare('UPDATE sentence_submissions SET word_id=NULL WHERE word_id=?').run(id)
+  db.prepare('DELETE FROM words WHERE id=?').run(id)
+}
 
 router.get('/overview', async (req, res) => {
   const today = todayStr()
@@ -98,10 +118,9 @@ router.get('/users', (req, res) => {
 })
 
 router.post('/users/:id/role', (req, res) => {
+  if (!['admin', 'user'].includes(req.body?.role)) return res.status(400).json({ error: '角色不正确' })
   const role = req.body?.role === 'admin' ? 'admin' : 'user'
-  const u = db.prepare('SELECT id FROM users WHERE id=?').get(req.params.id)
-  if (!u) return res.status(404).json({ error: '用户不存在' })
-  db.prepare('UPDATE users SET role=? WHERE id=?').run(role, req.params.id)
+  withAdminTarget(req.user.id, req.params.id, ({ target, adminCount }) => updateRole(target, role, adminCount))
   res.json({ ok: true, role })
 })
 
@@ -125,8 +144,10 @@ router.get('/users/:id', async (req, res) => {
 
 router.post('/users', (req, res) => {
   const { email, password, nickname = '', examGoal = '', targetScore = '', role = 'user' } = req.body || {}
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || '')) return res.status(400).json({ error: '邮箱格式不正确' })
-  if (!password || String(password).length < 6) return res.status(400).json({ error: '密码至少 6 位' })
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: '邮箱格式不正确' })
+  if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ error: '密码至少 6 位' })
+  const error = validateProfileFields(req.body)
+  if (error) return res.status(400).json({ error })
   if (db.prepare('SELECT id FROM users WHERE email=?').get(email)) return res.status(409).json({ error: '邮箱已存在' })
   const hash = bcrypt.hashSync(password, 10)
   const info = db.prepare("INSERT INTO users (email,password_hash,nickname,email_verified,exam_goal,target_score,role,onboarded) VALUES (?,?,?,1,?,?,?,1)")
@@ -138,28 +159,39 @@ router.put('/users/:id', (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id)
   if (!u) return res.status(404).json({ error: '用户不存在' })
   const b = req.body || {}
-  const nickname = b.nickname !== undefined ? b.nickname : u.nickname
-  const examGoal = b.examGoal !== undefined ? b.examGoal : u.exam_goal
-  const targetScore = b.targetScore !== undefined ? b.targetScore : u.target_score
-  const examDate = b.examDate !== undefined ? b.examDate : u.exam_date
-  const role = b.role !== undefined ? (b.role === 'admin' ? 'admin' : 'user') : (u.role || 'user')
-  db.prepare('UPDATE users SET nickname=?, exam_goal=?, target_score=?, exam_date=?, role=? WHERE id=?').run(nickname, examGoal, targetScore, examDate, role, req.params.id)
+  const error = validateProfileFields(b)
+  if (error) return res.status(400).json({ error })
+  if (b.role !== undefined && !['admin', 'user'].includes(b.role)) return res.status(400).json({ error: '角色不正确' })
+  withAdminTarget(req.user.id, req.params.id, ({ target, adminCount }) => {
+    const nickname = b.nickname ?? target.nickname
+    const examGoal = b.examGoal ?? target.exam_goal
+    const targetScore = b.targetScore ?? target.target_score
+    const examDate = b.examDate ?? target.exam_date
+    const role = b.role ?? target.role ?? 'user'
+    updateRole(target, role, adminCount)
+    db.prepare('UPDATE users SET nickname=?, exam_goal=?, target_score=?, exam_date=? WHERE id=?').run(nickname, examGoal, targetScore, examDate, req.params.id)
+  })
   res.json({ ok: true })
 })
 
 router.delete('/users/:id', (req, res) => {
   const id = Number(req.params.id)
   if (id === Number(req.user.id)) return res.status(400).json({ error: '不能删除当前登录账号' })
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(id)
-  if (!u) return res.status(404).json({ error: '用户不存在' })
-  if (u.role === 'admin') {
-    const admins = Number(db.prepare("SELECT COUNT(*) c FROM users WHERE role='admin'").get().c)
-    if (admins <= 1) return res.status(400).json({ error: '至少保留一个管理员' })
-  }
-  const tables = ['user_word_progress', 'review_logs', 'daily_stats', 'writing_submissions', 'sentence_submissions', 'coach_messages', 'user_plans', 'speaking_sessions', 'user_points', 'point_logs', 'checkins', 'memberships', 'redeem_logs', 'user_bonus', 'feature_usage', 'user_profile', 'assessment_sessions', 'mock_attempts', 'wrong_questions', 'notifications', 'community_posts', 'post_likes', 'group_members', 'pack_word_status']
-  for (const t of tables) { try { db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(id) } catch {} }
-  try { db.prepare('DELETE FROM invite_records WHERE inviter_id=? OR invitee_id=?').run(id, id) } catch {}
-  db.prepare('DELETE FROM users WHERE id=?').run(id)
+  withAdminTarget(req.user.id, id, ({ target: u, adminCount }) => {
+    if (u.role === 'admin' && adminCount <= 1) throw Object.assign(new Error('至少保留一个管理员'), { status: 400 })
+    // Remove likes on this author's posts even when another user created them.
+    db.prepare('DELETE FROM post_likes WHERE post_id IN (SELECT id FROM community_posts WHERE user_id=?)').run(id)
+    const likedPosts = db.prepare('SELECT post_id FROM post_likes WHERE user_id=?').all(id)
+    db.prepare('DELETE FROM post_likes WHERE user_id=?').run(id)
+    for (const p of likedPosts) db.prepare('UPDATE community_posts SET likes=(SELECT COUNT(*) FROM post_likes WHERE post_id=?) WHERE id=?').run(p.post_id, p.post_id)
+    const tables = ['refresh_tokens', 'orders', 'submit_events', 'user_word_progress', 'review_logs', 'daily_stats', 'writing_submissions', 'sentence_submissions', 'coach_messages', 'user_plans', 'speaking_sessions', 'user_points', 'point_logs', 'checkins', 'memberships', 'redeem_logs', 'user_bonus', 'feature_usage', 'user_profile', 'assessment_sessions', 'mock_attempts', 'wrong_questions', 'notifications', 'community_posts', 'group_members', 'pack_word_status']
+    for (const t of tables) db.prepare(`DELETE FROM ${t} WHERE user_id=?`).run(id)
+    db.prepare('DELETE FROM email_codes WHERE email=?').run(u.email)
+    db.prepare('DELETE FROM invite_records WHERE inviter_id=? OR invitee_id=?').run(id, id)
+    db.prepare('UPDATE users SET invited_by=NULL WHERE invited_by=?').run(id)
+    db.prepare('UPDATE visit_stats SET user_id=NULL WHERE user_id=?').run(id)
+    db.prepare('DELETE FROM users WHERE id=?').run(id)
+  })
   res.json({ ok: true })
 })
 
@@ -197,7 +229,7 @@ router.get('/words', (req, res) => {
 
 function wordPayload(b) {
   return {
-    word: (b.word || '').trim(),
+    word: typeof b.word === 'string' ? b.word.trim() : '',
     phonetic: b.phonetic || '',
     pos: b.pos || '',
     meaning: b.meaning || '',
@@ -209,8 +241,11 @@ function wordPayload(b) {
 }
 
 router.post('/words', (req, res) => {
+  const error = validateWordFields(req.body)
+  if (error) return res.status(400).json({ error })
   const p = wordPayload(req.body || {})
   if (!p.word) return res.status(400).json({ error: '单词不能为空' })
+  if (!EXAMS.includes(p.exam)) return res.status(400).json({ error: '考试类型不正确' })
   const id = req.body?.id || `${p.exam}-${Date.now()}${Math.floor(Math.random() * 100)}`
   const exists = db.prepare('SELECT id FROM words WHERE id=?').get(id)
   if (exists) return res.status(409).json({ error: '词条ID已存在' })
@@ -220,21 +255,30 @@ router.post('/words', (req, res) => {
 })
 
 router.put('/words/:id', (req, res) => {
+  const error = validateWordFields(req.body)
+  if (error) return res.status(400).json({ error })
   const cur = db.prepare('SELECT * FROM words WHERE id=?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: '词条不存在' })
   const p = wordPayload({ ...cur, ...req.body })
+  if (!p.word) return res.status(400).json({ error: '单词不能为空' })
+  if (!EXAMS.includes(p.exam)) return res.status(400).json({ error: '考试类型不正确' })
   db.prepare('UPDATE words SET word=?, phonetic=?, pos=?, meaning=?, exam=?, kind=?, difficulty=?, tags=? WHERE id=?')
     .run(p.word, p.phonetic, p.pos, p.meaning, p.exam, p.kind, p.difficulty, p.tags, req.params.id)
   res.json({ ok: true })
 })
 
 router.delete('/words/:id', (req, res) => {
-  db.prepare('DELETE FROM words WHERE id=?').run(req.params.id)
+  const word = db.prepare('SELECT dataset_id FROM words WHERE id=?').get(req.params.id)
+  db.transaction(() => {
+    removeWord(req.params.id)
+    if (word?.dataset_id) db.prepare('UPDATE word_datasets SET word_count=(SELECT COUNT(*) FROM words WHERE dataset_id=?) WHERE id=?').run(word.dataset_id, word.dataset_id)
+  })
   res.json({ ok: true })
 })
 
 router.post('/words/import', (req, res) => {
   const { exam = 'cet4', text = '' } = req.body || {}
+  if (!EXAMS.includes(exam) || typeof text !== 'string') return res.status(400).json({ error: '导入格式或考试类型不正确' })
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
   if (!lines.length) return res.status(400).json({ error: '没有可导入的内容' })
   const stmt = db.prepare(`INSERT INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table)
@@ -260,6 +304,7 @@ router.post('/words/import', (req, res) => {
 const KEYMAP = { word: ['word', '单词', 'term', '词汇'], meaning: ['meaning', 'translation', '释义', '中文', 'definition', '解释'], phonetic: ['phonetic', '音标'], pos: ['pos', '词性'], difficulty: ['difficulty', '难度'], tags: ['tags', '标签'], exam: ['exam', '考试'], kind: ['kind', '类型'] }
 
 function normRecord(obj, defExam) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { word: '' }
   const get = (k) => {
     for (const key of KEYMAP[k]) for (const o in obj) {
       if (String(o).trim().toLowerCase() === key.toLowerCase() && obj[o] !== '' && obj[o] != null) return obj[o]
@@ -284,6 +329,7 @@ function parseCsv(text) {
     else if (ch === '\n') { push(); if (row.some((x) => String(x).trim() !== '')) rows.push(row); row = [] }
     else if (ch !== '\r') cur += ch
   }
+  if (inQ) throw new Error('CSV 引号未闭合')
   push(); if (row.some((x) => String(x).trim() !== '')) rows.push(row)
   return rows
 }
@@ -301,7 +347,7 @@ function csvRecords(text, defExam) {
 }
 function jsonRecords(text, defExam) {
   const d = JSON.parse(String(text).replace(/^\uFEFF/, ''))
-  const arr = Array.isArray(d) ? d : (Array.isArray(d.words) ? d.words : (Array.isArray(d.data) ? d.data : []))
+  const arr = Array.isArray(d) ? d : (Array.isArray(d?.words) ? d.words : (Array.isArray(d?.data) ? d.data : []))
   return arr.map((x) => normRecord(x, defExam))
 }
 
@@ -321,8 +367,10 @@ router.delete('/datasets/:id', (req, res) => {
   if (id === 'ds-system') return res.status(400).json({ error: '系统内置词库不可删除' })
   const ds = db.prepare('SELECT * FROM word_datasets WHERE id=?').get(id)
   if (!ds) return res.status(404).json({ error: '数据集不存在' })
-  db.prepare('DELETE FROM words WHERE dataset_id=?').run(id)
-  db.prepare('DELETE FROM word_datasets WHERE id=?').run(id)
+  db.transaction(() => {
+    for (const word of db.prepare('SELECT id FROM words WHERE dataset_id=?').all(id)) removeWord(word.id)
+    db.prepare('DELETE FROM word_datasets WHERE id=?').run(id)
+  })
   res.json({ ok: true, deleted: Number(ds.word_count) })
 })
 
@@ -330,6 +378,7 @@ router.post('/datasets/import', (req, res) => {
   const { name, filename = '', format = 'csv', exam = 'cet4', content = '' } = req.body || {}
   if (!name || !String(name).trim()) return res.status(400).json({ error: '请填写数据集名称' })
   if (!content || !String(content).trim()) return res.status(400).json({ error: '文件内容为空' })
+  if (!EXAMS.includes(exam)) return res.status(400).json({ error: '考试类型不正确' })
   const fmt = /json/i.test(format) || /\.json$/i.test(filename) ? 'json' : 'csv'
   let records = []
   try { records = fmt === 'json' ? jsonRecords(String(content), exam) : csvRecords(String(content), exam) } catch (e) { return res.status(400).json({ error: '文件解析失败：' + (e.message || e) }) }
@@ -338,18 +387,16 @@ router.post('/datasets/import', (req, res) => {
   const stmt = db.prepare(`INSERT INTO words (id, word, phonetic, pos, meaning, exam, kind, difficulty, tags, source_table, dataset_id)
     VALUES (?,?,?,?,?,?,?,?,?,'dataset',?) ON CONFLICT (id) DO NOTHING`)
   let ok = 0, skipped = 0; const errs = []
-  db.exec('BEGIN')
-  try {
+  db.transaction(() => {
     records.forEach((r, i) => {
-      if (!r.word) { skipped++; if (errs.length < 5) errs.push(`第 ${i + 2} 行缺少 word`); return }
+      if (!r.word || !EXAMS.includes(r.exam)) { skipped++; if (errs.length < 5) errs.push(`第 ${i + 2} 行缺少 word 或考试类型不正确`); return }
       stmt.run(`${dsId}-${String(i + 1).padStart(5, '0')}`, r.word, r.phonetic, r.pos, r.meaning, r.exam, r.kind, r.difficulty, JSON.stringify(r.tags), dsId)
       ok++
     })
-    db.exec('COMMIT')
-  } catch (e) { db.exec('ROLLBACK'); return res.status(500).json({ error: '导入失败：' + (e.message || e) }) }
+    if (ok) db.prepare("INSERT INTO word_datasets (id, name, filename, format, exam, word_count, note) VALUES (?,?,?,?,?,?,?)")
+      .run(dsId, String(name).trim(), filename, fmt, exam, ok, `导入 ${ok} 条，跳过 ${skipped} 条`)
+  })
   if (!ok) return res.status(400).json({ error: '没有可导入的有效词条', skipped, errors: errs })
-  db.prepare("INSERT INTO word_datasets (id, name, filename, format, exam, word_count, note) VALUES (?,?,?,?,?,?,?)")
-    .run(dsId, String(name).trim(), filename, fmt, exam, ok, `导入 ${ok} 条，跳过 ${skipped} 条`)
   res.json({ ok: true, id: dsId, imported: ok, skipped, errors: errs })
 })
 
@@ -371,8 +418,10 @@ router.post('/posts/:id/hide', (req, res) => {
   res.json({ ok: true, hidden: !!r.hidden })
 })
 router.delete('/posts/:id', (req, res) => {
-  db.prepare('DELETE FROM community_posts WHERE id=?').run(req.params.id)
-  db.prepare('DELETE FROM post_likes WHERE post_id=?').run(req.params.id)
+  db.transaction(() => {
+    db.prepare('DELETE FROM post_likes WHERE post_id=?').run(req.params.id)
+    db.prepare('DELETE FROM community_posts WHERE id=?').run(req.params.id)
+  })
   res.json({ ok: true })
 })
 

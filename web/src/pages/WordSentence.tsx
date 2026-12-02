@@ -1,5 +1,5 @@
 import { costSuffix } from '../featureCosts'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { api, Word } from '../api'
 import { useAuth } from '../store'
@@ -18,63 +18,73 @@ export default function WordSentence() {
   const [word, setWord] = useState<Word | null>(null)
   const [loading, setLoading] = useState(true)
   const [step, setStep] = useState(0)
-  const [text, setText] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [results, setResults] = useState<Record<string, any>>({})
+  const loadVersion = useRef(0)
+  const submitLock = useRef(false)
+  const wordId = params.get('word')
+  const stepKey = STEPS[step].key
+  const text = drafts[stepKey] || ''
 
-  async function loadWord() {
-    setLoading(true); setStep(0); setText(''); setResults({})
+  async function loadWord(id: string | null = wordId) {
+    const version = ++loadVersion.current
+    setLoading(true); setStep(0); setDrafts({}); setResults({}); setWord(null)
     try {
-      const id = params.get('word')
       if (id) {
         const d = await api.get(`/vocab/${id}`)
-        setWord(d.word)
+        if (version === loadVersion.current) setWord(d.word)
       } else {
         const d = await api.get(`/vocab/due?exam=${user?.examGoal || 'cet4'}&limit=1`)
-        setWord(d.items?.[0] || null)
+        if (version === loadVersion.current) setWord(d.items?.[0] || null)
       }
-    } catch (e: any) { toast(e.message, 'err') } finally { setLoading(false) }
+    } catch (e: any) { if (version === loadVersion.current) toast(e.message, 'err') } finally { if (version === loadVersion.current) setLoading(false) }
   }
-  useEffect(() => { loadWord() /* eslint-disable-next-line */ }, [params.get('word')])
+  useEffect(() => { loadWord(wordId); return () => { ++loadVersion.current } /* eslint-disable-next-line */ }, [wordId, user?.examGoal])
 
   async function submit() {
     if (!word || !text.trim()) return toast('请先输入内容', 'err')
+    if (submitLock.current) return
+    submitLock.current = true
+    const version = loadVersion.current
+    const submittedStep = stepKey
     setBusy(true)
     try {
-      const d = await api.post('/practice/sentence', { wordId: word.id, step: STEPS[step].key, text })
-      setResults((r) => ({ ...r, [STEPS[step].key]: d.result }))
+      const d = await api.post('/practice/sentence', { wordId: word.id, step: submittedStep, text })
+      if (version !== loadVersion.current) return
+      setResults((r) => ({ ...r, [submittedStep]: d.result }))
       toast('已获得 AI 反馈')
-    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+    } catch (e: any) { if (version === loadVersion.current) toast(e.message, 'err') } finally { submitLock.current = false; setBusy(false) }
   }
 
   function next() {
-    setStep((s) => Math.min(2, s + 1)); setText('')
+    setStep((s) => Math.min(2, s + 1))
   }
-  function changeWord() { setParams({}); loadWord() }
-  function pickAnother() { setParams({}); setTimeout(loadWord, 0) }
+  function changeWord() { if (wordId) setParams({}); else loadWord(null) }
+  function pickAnother() { changeWord() }
 
   const result = results[STEPS[step].key]
 
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
   if (!word) return <div className="card p-10 text-center muted">暂无可用词条，请先到词汇页学习，或 <button className="text-brand-600 font-semibold" onClick={changeWord}>换一个词</button></div>
 
-  const allDone = results.paragraph
+  const allDone = STEPS.every((s) => !!results[s.key])
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-up">
-      <div className="flex items-center justify-between mb-4">
-        <div>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-slate-900">词连句训练</h1>
           <p className="muted mt-0.5">词 → 短语 → 句子 → 段落，把消极词汇变成能输出的积极词汇</p>
         </div>
-        <button onClick={pickAnother} className="btn-ghost !py-2 whitespace-nowrap shrink-0"><Icon name="arrow" className="w-4 h-4 rotate-180" />换词</button>
+        <button onClick={pickAnother} disabled={busy} className="btn-ghost !py-2 whitespace-nowrap shrink-0"><Icon name="arrow" className="w-4 h-4 rotate-180" />换词</button>
       </div>
 
       {/* 步骤条 */}
       <div className="flex items-center gap-1.5 mb-5">
         {STEPS.map((s, i) => (
-          <div key={s.key} className="flex items-center gap-1.5 flex-1">
-            <button onClick={() => setStep(i)} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold flex-1 transition ${i === step ? 'bg-brand-600 text-white' : results[s.key] ? 'bg-emerald-50 text-emerald-600' : 'bg-white text-slate-400 border border-slate-100'}`}>
+          <div key={s.key} className="flex items-center gap-1.5 flex-1 min-w-0">
+            <button onClick={() => setStep(i)} disabled={busy} aria-label={`${i + 1} ${s.title}`} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold flex-1 min-w-0 transition ${i === step ? 'bg-brand-600 text-white' : results[s.key] ? 'bg-emerald-50 text-emerald-600' : 'bg-white text-slate-400 border border-slate-100'}`}>
               <span className={`w-5 h-5 rounded-full grid place-items-center text-[11px] ${i === step ? 'bg-white/20' : results[s.key] ? 'bg-emerald-100' : 'bg-slate-100'}`}>{results[s.key] ? '✓' : i + 1}</span>
               <span className="hidden sm:inline">{s.title}</span>
             </button>
@@ -102,15 +112,15 @@ export default function WordSentence() {
         </div>
 
         {/* 工作区 */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className="lg:col-span-3 space-y-4 min-w-0">
           <div className="card p-5">
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5}
+            <textarea value={text} disabled={busy} onChange={(e) => { setDrafts((d) => ({ ...d, [stepKey]: e.target.value })); setResults((r) => { const next = { ...r }; delete next[stepKey]; return next }) }} rows={5}
               placeholder={STEPS[step].ph}
               className="input resize-none !text-[15px] leading-relaxed" />
-            <div className="flex items-center justify-between mt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
               <span className="text-xs text-slate-400">{text.trim().split(/\s+/).filter(Boolean).length} 词</span>
-              <div className="flex gap-2">
-                {result && step < 2 && <button onClick={next} className="btn-ghost">下一步 <Icon name="arrow" className="w-4 h-4" /></button>}
+              <div className="flex flex-wrap gap-2">
+                {result && step < 2 && <button onClick={next} disabled={busy} className="btn-ghost">下一步 <Icon name="arrow" className="w-4 h-4" /></button>}
                 <button onClick={submit} disabled={busy || !text.trim()} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : <><Icon name="sparkles" className="w-4 h-4" />提交批改{costSuffix('sentence')}</>}</button>
               </div>
             </div>

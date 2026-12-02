@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
@@ -20,10 +20,13 @@ export default function Mock() {
   const [result, setResult] = useState<any>(null)
   const [predict, setPredict] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const listVersion = useRef(0)
+  const submitLock = useRef(false)
 
-  async function loadList(ex = exam) {
-    setLoading(true)
-    try { const d = await api.get(`/mock/list?exam=${ex}`); setList(d.items); } catch (e: any) { toast(e.message, 'err') } finally { setLoading(false) }
+  async function loadList(ex = exam, showLoading = true) {
+    const version = ++listVersion.current
+    if (showLoading) setLoading(true)
+    try { const d = await api.get(`/mock/list?exam=${ex}`); if (version === listVersion.current) setList(d.items) } catch (e: any) { if (version === listVersion.current) toast(e.message, 'err') } finally { if (version === listVersion.current) setLoading(false) }
   }
   useEffect(() => { loadList(exam) /* eslint-disable-next-line */ }, [exam])
 
@@ -36,15 +39,17 @@ export default function Mock() {
   }
 
   async function submit() {
-    if (!paper) return
+    if (!paper || submitLock.current) return
     const mcq = paper.questions.filter((q: any) => q.type !== 'writing')
     const unanswered = mcq.filter((q: any) => answers[q.id] === undefined).length
     if (unanswered > 0 && !confirm(`还有 ${unanswered} 道选择题未作答，确定提交？`)) return
+    submitLock.current = true
     setBusy(true)
     try {
       const d = await api.post(`/mock/${paper.paper.id}/submit`, { answers, writingText })
+      setList((items) => items.map((item) => item.id === paper.paper.id ? { ...item, bestPct: Math.max(Number(item.bestPct || 0), Number(d.result.pct || 0)) } : item))
       setResult(d.result); setPredict(d.predict); setView('result'); window.scrollTo(0, 0)
-    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+    } catch (e: any) { toast(e.message, 'err') } finally { submitLock.current = false; setBusy(false) }
   }
 
   const groups: Record<string, any[]> = {}
@@ -57,7 +62,7 @@ export default function Mock() {
       <div className="max-w-3xl mx-auto animate-fade-up">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div><h1 className="text-xl font-extrabold text-slate-900">{paper.paper.title}</h1><p className="text-xs text-slate-400 mt-0.5">{paper.paper.level} · 建议用时 {paper.paper.durationMin} 分钟 · 总分 {paper.paper.totalPoints}</p></div>
-          <button onClick={() => { setView('list'); }} className="btn-ghost !py-2 shrink-0">退出</button>
+          <button onClick={() => { if (Object.keys(answers).length || writingText) { if (!confirm('退出后本次未提交的答案将被清空，确定退出？')) return }; setView('list') }} disabled={busy} className="btn-ghost !py-2 shrink-0">退出</button>
         </div>
         <div className="card p-4 mb-4 text-sm text-slate-500">{paper.paper.intro}</div>
 
@@ -97,10 +102,10 @@ export default function Mock() {
           )
         })}
 
-        <div className="sticky bottom-20 md:bottom-4 z-10">
+        <div className="sticky bottom-20 md:bottom-4 z-10 pointer-events-none">
           <div className="card p-3 flex items-center justify-between">
             <span className="text-xs text-slate-400">已答选择题 {answeredCount}/{mcqCount}</span>
-            <button onClick={submit} disabled={busy} className="btn-primary">{busy ? <><Spinner className="w-4 h-4" />判分中…</> : '提交并判分'}</button>
+            <button onClick={submit} disabled={busy} className="btn-primary pointer-events-auto">{busy ? <><Spinner className="w-4 h-4" />判分中…</> : '提交并判分'}</button>
           </div>
         </div>
       </div>
@@ -156,7 +161,7 @@ export default function Mock() {
         <div className="flex flex-wrap gap-2 justify-center">
           <button onClick={() => start(paper.paper.id)} className="btn-ghost">再做一次</button>
           <button onClick={() => nav('/plan')} className="btn-soft">生成学习计划</button>
-          <button onClick={() => setView('list')} className="btn-primary">返回题库</button>
+          <button onClick={() => { setView('list'); loadList(exam, false) }} className="btn-primary">返回题库</button>
         </div>
       </div>
     )

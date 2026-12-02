@@ -16,3 +16,6 @@ data/sources/open/*
 web/dist/
 .DS_Store
 .deploy/
+
+# Generated E2E output. Curated scripts and redacted evidence are tracked explicitly.
+/artifacts/

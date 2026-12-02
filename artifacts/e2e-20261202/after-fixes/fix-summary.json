@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Shanghai",
+  "before": {
+    "total": 448,
+    "passed": 373,
+    "failed": 75
+  },
+  "findings": {
+    "total": 35,
+    "fixed": 35,
+    "remainingReported": 0
+  },
+  "api": {
+    "total": 236,
+    "passed": 236,
+    "failed": 0,
+    "skipped": 0,
+    "httpRequests": 557,
+    "routeRequests": "107/107",
+    "run": "mx5j1hc0"
+  },
+  "browser": {
+    "total": 146,
+    "passed": 146,
+    "failed": 0,
+    "skipped": 0,
+    "learner": {
+      "total": 90,
+      "passed": 90,
+      "failed": 0
+    },
+    "admin": {
+      "total": 41,
+      "passed": 41,
+      "failed": 0
+    },
+    "supplementalBrowser": {
+      "total": 11,
+      "passed": 11
+    },
+    "finalUI": {
+      "total": 4,
+      "passed": 4
+    }
+  },
+  "backendRegressions": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0
+  },
+  "clientRegressions": {
+    "total": 12,
+    "pass": 12,
+    "fail": 0
+  },
+  "integration": {
+    "total": 382,
+    "passed": 382,
+    "failed": 0
+  },
+  "focusedRegressions": {
+    "total": 25,
+    "passed": 25,
+    "failed": 0
+  },
+  "build": {
+    "typecheck": "passed",
+    "production": "passed",
+    "serverSyntax": "29 source files + regression tests passed",
+    "diffCheck": "passed"
+  },
+  "evidence": {
+    "learnerDir": "artifacts/e2e-ui/2026-12-02T02-40-27-875Z-zy7v0",
+    "adminDir": "artifacts/e2e-admin-ui/20261202023853-523828",
+    "backendPath": "artifacts/e2e-fixes/mx5j07tr08391c/backend-regressions.json",
+    "clientPath": "artifacts/e2e-20261202/after-fixes/api-session-tests.json"
+  },
+  "notes": [
+    "Counts differ from the original 448 because the UI runner groups related steps into fewer cases; no claim of one-to-one total-count equivalence.",
+    "Eight additional API mock cases in supplemental-results duplicate the client regression scope and are not counted again.",
+    "Raw earlier attempts and the stale only-syntax-checked text in the first executed learner summary remain unchanged as historical output; the 90 PASS records prove real execution.",
+    "Mock sticky submission bar pointer interception and duplicate SVG gradient IDs were also corrected after browser observation."
+  ],
+  "cleanup": {
+    "browserSpace": "finished",
+    "testServers": "stopped",
+    "testDatabase": "retained",
+    "productionTouched": false,
+    "deployed": false
+  },
+  "limitations": [
+    "Real SMTP/LLM providers and payment settlement not exercised",
+    "No real microphone or iOS/Safari/Firefox device verification",
+    "No general load/capacity or exhaustive cross-module race coverage"
+  ],
+  "changedFiles": [
+    ".gitignore",
+    "docs/E2E测试报告.md",
+    "package.json",
+    "server/src/ai.js",
+    "server/src/app.js",
+    "server/src/auth.js",
+    "server/src/db.js",
+    "server/src/features.js",
+    "server/src/payments.js",
+    "server/src/rewards.js",
+    "server/src/routes/admin.routes.js",
+    "server/src/routes/auth.routes.js",
+    "server/src/routes/core.routes.js",
+    "server/src/seed.js",
+    "web/index.html",
+    "web/package.json",
+    "web/public/sw.js",
+    "web/src/App.tsx",
+    "web/src/api.ts",
+    "web/src/components/CoachDrawer.tsx",
+    "web/src/components/Layout.tsx",
+    "web/src/components/NotificationBell.tsx",
+    "web/src/components/UpgradeModal.tsx",
+    "web/src/components/ui.tsx",
+    "web/src/featureCosts.ts",
+    "web/src/index.css",
+    "web/src/main.tsx",
+    "web/src/pages/Admin.tsx",
+    "web/src/pages/Community.tsx",
+    "web/src/pages/Dashboard.tsx",
+    "web/src/pages/Listening.tsx",
+    "web/src/pages/Login.tsx",
+    "web/src/pages/Mock.tsx",
+    "web/src/pages/Onboarding.tsx",
+    "web/src/pages/Rewards.tsx",
+    "web/src/pages/Settings.tsx",
+    "web/src/pages/Speaking.tsx",
+    "web/src/pages/Stats.tsx",
+    "web/src/pages/Vocab.tsx",
+    "web/src/pages/WordSentence.tsx",
+    "web/src/pages/Writing.tsx",
+    "web/src/store.tsx",
+    "web/vite.config.ts"
+  ],
+  "changedFilesScope": "Tracked files modified relative to HEAD; new application/test files listed separately below; historical artifacts not enumerated here.",
+  "newSourceAndTestFiles": [
+    "server/src/record-locks.js",
+    "server/src/validation.js",
+    "server/tests/backend-regressions.mjs",
+    "web/src/components/Dialog.tsx",
+    "web/src/vite-env.d.ts",
+    "scripts/e2e-ui.mjs",
+    "scripts/e2e-admin-ui.mjs",
+    "scripts/test-api-session.mjs",
+    "scripts/summarize-e2e-fixes.mjs"
+  ]
+}

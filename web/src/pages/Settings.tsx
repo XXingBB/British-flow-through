@@ -58,32 +58,32 @@ export default function Settings() {
         <div className="section-title">学习目标与偏好</div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="label">昵称</label>
-            <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+            <label htmlFor="settings-nickname" className="label">昵称</label>
+            <input id="settings-nickname" name="nickname" autoComplete="nickname" maxLength={80} className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </div>
           <div>
-            <label className="label">目标考试</label>
-            <select className="input" value={examGoal} onChange={(e) => setExamGoal(e.target.value)}>
+            <label htmlFor="settings-exam" className="label">目标考试</label>
+            <select id="settings-exam" className="input" value={examGoal} onChange={(e) => setExamGoal(e.target.value)}>
               {EXAMS.map((e) => <option key={e} value={e}>{EXAM_LABEL[e]}</option>)}
             </select>
           </div>
           <div>
-            <label className="label">目标分数</label>
-            <input className="input" value={targetScore} onChange={(e) => setTargetScore(e.target.value)} placeholder="如：六级 500 / 雅思 6.5" />
+            <label htmlFor="settings-target" className="label">目标分数</label>
+            <input id="settings-target" inputMode="decimal" className="input" value={targetScore} onChange={(e) => setTargetScore(e.target.value)} placeholder="如：六级 500 / 雅思 6.5" />
           </div>
           <div>
-            <label className="label">考试日期</label>
-            <input className="input" type="date" value={examDate || ''} onChange={(e) => setExamDate(e.target.value)} />
+            <label htmlFor="settings-date" className="label">考试日期</label>
+            <input id="settings-date" className="input" type="date" value={examDate || ''} onChange={(e) => setExamDate(e.target.value)} />
           </div>
         </div>
-        <div>
-          <label className="label">偏好口音</label>
+        <fieldset>
+          <legend className="label">偏好口音</legend>
           <div className="grid grid-cols-3 gap-2">
             {ACCENTS.map((a) => (
-              <button key={a.key} onClick={() => setAccent(a.key)} className={`rounded-xl border py-2.5 text-sm font-semibold transition ${accent === a.key ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-500'}`}>{a.name}</button>
+              <button type="button" key={a.key} aria-pressed={accent === a.key} onClick={() => setAccent(a.key)} className={`rounded-xl border py-2.5 text-sm font-semibold transition ${accent === a.key ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200 text-slate-500'}`}>{a.name}</button>
             ))}
           </div>
-        </div>
+        </fieldset>
         <button onClick={save} disabled={busy} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : '保存设置'}</button>
       </div>
 

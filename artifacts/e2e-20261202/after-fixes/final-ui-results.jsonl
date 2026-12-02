@@ -1,0 +1,4 @@
+{"id":"FIX-QUOTA-NESTED","name":"零积分教练嵌套弹窗保持顶层焦点并正确恢复","status":"PASS","detail":{"inUpgrade":true,"rootInert":true,"coachInert":true}}
+{"id":"FIX-PAY-DIALOG","name":"支付Dialog焦点圈定、Escape关闭和沙箱支付仍到账","status":"PASS","detail":{"balance":150}}
+{"id":"FIX-MOBILE-SHOTS","name":"手机关键窄屏截图与几何","status":"PASS","detail":[{"width":375,"scroll":375,"heading":"积分中心"},{"width":320,"scroll":320,"heading":"早上好，UI 零积分弹窗回归 👋"},{"width":320,"scroll":320,"heading":"学习数据看板"}]}
+{"id":"FIX-VISUAL-FINAL","name":"最终移动端内容与品牌渐变有效","status":"PASS","detail":[{"width":36,"gradient":"bft-blue-r3","rectFill":"url(#bft-blue-r3)","allUnique":true}]}

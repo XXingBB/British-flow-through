@@ -25,7 +25,7 @@ export default function Community() {
     try { await api.post('/community/posts', { content: text }); setText(''); await loadFeed(); toast('已发布') } catch (e: any) { toast(e.message, 'err') } finally { setPosting(false) }
   }
   async function like(p: any) { try { const d = await api.post(`/community/posts/${p.id}/like`); setFeed((arr) => arr.map((x) => x.id === p.id ? { ...x, liked: d.liked, likes: x.likes + (d.liked ? 1 : -1) } : x)) } catch (e: any) { toast(e.message, 'err') } }
-  async function del(p: any) { try { await api.del(`/community/posts/${p.id}`); loadFeed() } catch (e: any) { toast(e.message, 'err') } }
+  async function del(p: any) { try { await api.delete(`/community/posts/${p.id}`); await loadFeed(); toast('已删除') } catch (e: any) { toast(e.message, 'err') } }
   async function join(g: any) { try { const d = await api.post(`/community/groups/${g.id}/join`); setGroups((arr) => arr.map((x) => x.id === g.id ? { ...x, joined: d.joined, members: x.members + (d.joined ? 1 : -1) } : x)) } catch (e: any) { toast(e.message, 'err') } }
 
   return (

@@ -1,5 +1,6 @@
 import { db } from './db.js'
 import { todayStr } from './srs.js'
+import { positiveDays } from './validation.js'
 
 const DAILY_CAP = 300
 
@@ -31,6 +32,9 @@ function dailyCount(userId, action, date) {
  * 加分（带每日总量封顶 + 单行为封顶/次数限制）
  */
 export function addPoints(userId, { action, points, note = '', maxPerDay = null, maxTimesPerDay = null }) {
+  return db.transaction(() => {
+  ensurePoints(userId)
+  db.prepare('SELECT user_id FROM user_points WHERE user_id=? FOR UPDATE').get(userId)
   const date = todayStr()
   if (dailySum(userId, date) >= DAILY_CAP) return 0
   if (maxTimesPerDay != null && dailyCount(userId, action, date) >= maxTimesPerDay) return 0
@@ -47,15 +51,18 @@ export function addPoints(userId, { action, points, note = '', maxPerDay = null,
   db.prepare('UPDATE user_points SET balance = balance + ?, total_earned = total_earned + ? WHERE user_id=?').run(award, award, userId)
   db.prepare('INSERT INTO point_logs (user_id, action, points, note, date) VALUES (?,?,?,?,?)').run(userId, action, award, note || action, date)
   return award
+  })
 }
 
 export function spendPoints(userId, cost, note) {
-  ensurePoints(userId)
-  const { balance } = getPoints(userId)
-  if (balance < cost) return null
-  db.prepare('UPDATE user_points SET balance = balance - ? WHERE user_id=?').run(cost, userId)
-  db.prepare('INSERT INTO point_logs (user_id, action, points, note, date) VALUES (?,?,?,?,?)').run(userId, 'redeem', -cost, note || '兑换', todayStr())
-  return getPoints(userId)
+  if (!Number.isSafeInteger(cost) || cost <= 0) throw new TypeError('积分消耗必须为正整数')
+  return db.transaction(() => {
+    ensurePoints(userId)
+    const spent = db.prepare('UPDATE user_points SET balance = balance - ? WHERE user_id=? AND balance >= ?').run(cost, userId, cost)
+    if (!spent.changes) return null
+    db.prepare('INSERT INTO point_logs (user_id, action, points, note, date) VALUES (?,?,?,?,?)').run(userId, 'redeem', -cost, note || '兑换', todayStr())
+    return getPoints(userId)
+  })
 }
 
 export function checkin(userId) {
@@ -101,6 +108,8 @@ export function getMembership(userId) {
 }
 
 export function upgradeMembership(userId, days = 30) {
+  days = positiveDays(days)
+  if (days == null) throw Object.assign(new Error('会员天数必须为1至3650的整数'), { status: 400 })
   const cur = db.prepare('SELECT * FROM memberships WHERE user_id=?').get(userId)
   const now = new Date()
   let base = now
@@ -119,8 +128,8 @@ export function setAvatar(userId, avatar) {
 
 export function grantBonus(userId, n) {
   const date = todayStr()
-  db.prepare('INSERT INTO user_bonus (user_id, date, ai_bonus) VALUES (?,?,?) ON CONFLICT(user_id,date) DO UPDATE SET ai_bonus = ai_bonus + ?')
-    .run(userId, date, n, n)
+  db.prepare('INSERT INTO user_bonus (user_id, date, ai_bonus) VALUES (?,?,?) ON CONFLICT(user_id,date) DO UPDATE SET ai_bonus = user_bonus.ai_bonus + EXCLUDED.ai_bonus')
+    .run(userId, date, n)
 }
 
 export function aiQuota(userId) {
@@ -182,11 +191,26 @@ export function awardInvite(inviterId, inviteeId, code) {
 }
 
 export function openMembershipWithPoints(userId, days) {
-  const plan = MEMBER_PLANS.find((p) => p.days === Number(days)) || MEMBER_PLANS[1]
-  const after = spendPoints(userId, plan.cost, '开通会员：' + plan.name)
-  if (!after) return null
-  const member = upgradeMembership(userId, plan.days)
-  return { member, cost: plan.cost, days: plan.days, points: after }
+  const plan = MEMBER_PLANS.find((p) => p.days === Number(days))
+  if (!plan) throw Object.assign(new Error('请选择有效的会员套餐'), { status: 400 })
+  return db.transaction(() => {
+    const after = spendPoints(userId, plan.cost, '开通会员：' + plan.name)
+    if (!after) return null
+    const member = upgradeMembership(userId, plan.days)
+    return { member, cost: plan.cost, days: plan.days, points: after }
+  })
+}
+
+export function redeemItem(userId, item) {
+  return db.transaction(() => {
+    const spent = spendPoints(userId, item.cost, '兑换：' + item.name)
+    if (!spent) return null
+    if (item.kind === 'bonus') grantBonus(userId, item.value)
+    else if (item.kind === 'member') upgradeMembership(userId, item.value)
+    else if (item.kind === 'avatar') setAvatar(userId, item.value)
+    db.prepare('INSERT INTO redeem_logs (user_id, item_id, cost) VALUES (?,?,?)').run(userId, item.id, item.cost)
+    return summary(userId)
+  })
 }
 
 export function checkinNoPoints(userId) {

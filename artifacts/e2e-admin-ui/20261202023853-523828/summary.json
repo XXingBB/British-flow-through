@@ -1,0 +1,14 @@
+{
+  "runId": "20261202023853-523828",
+  "output": "D:\\Git_Ku\\British-flow-through\\artifacts\\e2e-admin-ui\\20261202023853-523828",
+  "total": 41,
+  "pass": 41,
+  "fail": 0,
+  "skip": 0,
+  "infrastructureFailures": 0,
+  "failures": [],
+  "controllerStopped": false,
+  "runnerAborted": false,
+  "recovery": null,
+  "fixturePolicy": "Only own unique-prefix resources are eligible for deletion. Shared administrator login/logout/posting also change its session, login metadata, points and derived statistics. Failed UI-deletion fixtures remain in the disposable DB."
+}

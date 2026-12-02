@@ -50,20 +50,43 @@ function Logo({ compact }: { compact?: boolean }) {
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user, logout, offline, authError, refresh } = useAuth()
   const [coachOpen, setCoachOpen] = useState(false)
   const [points, setPoints] = useState(0)
+  const [updateReady, setUpdateReady] = useState(false)
   const nav = useNavigate()
   const loc = useLocation()
 
   useEffect(() => {
-    api.get('/rewards/summary').then((d) => setPoints(d.points?.balance ?? 0)).catch(() => {})
-  }, [loc.pathname])
+    let active = true
+    let requestId = 0
+    const load = () => {
+      const id = ++requestId
+      api.get('/rewards/summary').then((d) => {
+        if (active && id === requestId) setPoints(d.points?.balance ?? 0)
+      }).catch(() => {})
+    }
+    load()
+    window.addEventListener('bft:points-changed', load)
+    window.addEventListener('online', load)
+    return () => {
+      active = false
+      window.removeEventListener('bft:points-changed', load)
+      window.removeEventListener('online', load)
+    }
+  }, [loc.pathname, user?.id])
 
   useEffect(() => {
     const h = () => setCoachOpen(true)
     window.addEventListener('bft:open-coach', h)
     return () => window.removeEventListener('bft:open-coach', h)
+  }, [])
+
+  useEffect(() => {
+    const ready = () => setUpdateReady(true)
+    window.addEventListener('bft:update-ready', ready)
+    if (navigator.serviceWorker) void navigator.serviceWorker.getRegistration().then(r => { if (r?.waiting) ready() })
+    return () => window.removeEventListener('bft:update-ready', ready)
   }, [])
 
   return (
@@ -104,8 +127,20 @@ export default function Layout() {
       </header>
 
       {/* 主内容 */}
-      <main className="md:pl-64">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-24 md:pb-10 w-full overflow-x-hidden">
+      <main className="md:pl-64 min-w-0">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-24 md:pb-10 w-full min-w-0">
+          {(offline || authError) && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm p-3 mb-4 flex items-center flex-wrap gap-2">
+              <span className="flex-1 min-w-0">{offline ? '当前离线，已保留登录状态。学习数据和提交功能需联网后使用。' : authError}</span>
+              {!offline && <button onClick={() => void refresh()} className="btn-ghost !py-1.5">重新连接</button>}
+            </div>
+          )}
+          {updateReady && (
+            <div role="status" className="rounded-xl bg-brand-50 text-brand-800 text-sm p-3 mb-4 flex items-center flex-wrap gap-2">
+              <span className="flex-1 min-w-0">新版本已就绪，请先保存或提交当前练习。</span>
+              <button className="btn-soft !py-1.5" onClick={() => window.dispatchEvent(new Event('bft:apply-update'))}>刷新更新</button>
+            </div>
+          )}
           <Outlet />
         </div>
       </main>
@@ -126,7 +161,7 @@ export default function Layout() {
       </nav>
 
       {/* AI-BFT悬浮入口 */}
-      <button onClick={() => setCoachOpen(true)}
+      <button onClick={() => setCoachOpen(true)} aria-label="打开 AI-BFT 教练" aria-haspopup="dialog" aria-controls="bft-coach-dialog" aria-expanded={coachOpen}
         className="fixed z-40 right-4 md:right-6 bottom-20 md:bottom-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/30 grid place-items-center animate-floaty active:scale-95">
         <Icon name="bot" className="w-7 h-7" />
       </button>

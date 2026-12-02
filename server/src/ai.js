@@ -335,7 +335,7 @@ export async function generatePlan({ profile, stats }) {
       const user = `画像：${JSON.stringify(profile)}\n近期数据：${JSON.stringify(stats || {})}`
       const raw = await chatCompletion([{ role: 'system', content: sys }, { role: 'user', content: user }], { json: true, temperature: 0.5, maxTokens: 1400 })
       const parsed = parseJson(raw)
-      if (parsed && Array.isArray(parsed.days)) return { ...parsed, source: 'ai' }
+      if (parsed && Array.isArray(parsed.days)) return { ...normalizePlan(parsed, profile, stats), source: 'ai' }
     } catch (e) { console.warn('[ai] plan fallback:', e.message) }
   }
   return { ...rulePlan(profile, stats), source: 'rule' }
@@ -356,9 +356,30 @@ function rulePlan(profile, stats) {
   return {
     weekGoal: `围绕${exam}目标，稳定每日 30-45 分钟，重点补强输出（词连句 + 写作）。`,
     focus: weakWriting ? ['写作表达', '词汇产出'] : ['词汇巩固', '听力精听'],
-    days,
+    days: plan,
     tips: ['每天先复习到期词汇，再做输出训练', '写作坚持"先写后对照"', '听力用 0.9x-1.0x 精听跟读'],
   }
+}
+
+// Older rule plans persisted only weekday strings. Normalize at the API boundary
+// so existing accounts recover useful tasks without another paid generation.
+export function normalizePlan(value, profile = {}, stats = {}) {
+  const fallback = rulePlan(profile, stats)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return fallback
+  const days = fallback.days.map((base, index) => {
+    const existing = Array.isArray(value.days)
+      ? value.days.find(day => day && typeof day === 'object' && day.day === base.day) ?? value.days[index]
+      : null
+    if (!existing || typeof existing !== 'object' || Array.isArray(existing)) return base
+    const tasks = Array.isArray(existing.tasks) ? existing.tasks.filter(task => task && typeof task === 'object' && typeof task.title === 'string' && task.title.trim()).map(task => ({
+      ...task,
+      title: task.title.trim(),
+      type: typeof task.type === 'string' ? task.type : 'vocab',
+      minutes: Number.isFinite(Number(task.minutes)) && Number(task.minutes) > 0 ? Number(task.minutes) : 15,
+    })) : base.tasks
+    return { ...base, ...existing, day: base.day, tasks }
+  })
+  return { ...fallback, ...value, days }
 }
 
 // ---------------- 英译汉批改（考研翻译 Scene） ----------------

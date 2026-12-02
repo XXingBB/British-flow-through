@@ -1,0 +1,2115 @@
+{
+  "runId": "mx5j1hc0",
+  "totalRoutes": 107,
+  "requestedRoutes": 107,
+  "positiveResponseRoutes": 106,
+  "httpRequests": 557,
+  "uniqueConcretePaths": 200,
+  "resultsSummary": {
+    "total": 236,
+    "passed": 236,
+    "failed": 0,
+    "skipped": 0
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "route": "/api/auth/send-code",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 21,
+      "requestCount": 7,
+      "successCount": 4,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 4,
+        "400": 1,
+        "409": 1,
+        "429": 1
+      },
+      "cases": [
+        "API-004",
+        "API-006",
+        "API-007",
+        "API-013",
+        "API-100",
+        "API-206",
+        "API-207"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/register",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 54,
+      "requestCount": 9,
+      "successCount": 3,
+      "negativeCount": 6,
+      "statuses": {
+        "200": 3,
+        "400": 6
+      },
+      "cases": [
+        "API-005",
+        "API-008",
+        "API-009",
+        "API-010",
+        "API-011",
+        "API-012",
+        "API-100",
+        "API-206",
+        "API-207"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/login",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 95,
+      "requestCount": 15,
+      "successCount": 12,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 12,
+        "400": 1,
+        "401": 2
+      },
+      "cases": [
+        "API-014",
+        "API-015",
+        "API-016",
+        "API-017",
+        "API-020",
+        "API-021",
+        "API-201",
+        "API-205",
+        "API-210",
+        "API-217",
+        "API-223",
+        "API-224"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/refresh",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 109,
+      "requestCount": 6,
+      "successCount": 1,
+      "negativeCount": 5,
+      "statuses": {
+        "200": 1,
+        "401": 5
+      },
+      "cases": [
+        "API-018",
+        "API-019",
+        "API-020",
+        "API-202",
+        "API-205"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/auth/logout",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 119,
+      "requestCount": 1,
+      "successCount": 1,
+      "negativeCount": 0,
+      "statuses": {
+        "200": 1
+      },
+      "cases": [
+        "API-020"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/auth/me",
+      "source": "server/src/routes/auth.routes.js",
+      "line": 125,
+      "requestCount": 10,
+      "successCount": 8,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 8,
+        "401": 2
+      },
+      "cases": [
+        "API-017",
+        "API-023",
+        "API-026",
+        "API-027",
+        "API-181",
+        "API-202"
+      ]
+    },
+    {
+      "method": "PUT",
+      "route": "/api/user/profile",
+      "source": "server/src/routes/core.routes.js",
+      "line": 47,
+      "requestCount": 9,
+      "successCount": 7,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 7,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-026",
+        "API-027",
+        "API-028"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/user/onboarding",
+      "source": "server/src/routes/core.routes.js",
+      "line": 64,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-025"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/vocab/list",
+      "source": "server/src/routes/core.routes.js",
+      "line": 77,
+      "requestCount": 8,
+      "successCount": 6,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 6,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-036",
+        "API-037",
+        "API-039"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/vocab/due",
+      "source": "server/src/routes/core.routes.js",
+      "line": 105,
+      "requestCount": 10,
+      "successCount": 8,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 8,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-029",
+        "API-030",
+        "API-031",
+        "API-032",
+        "API-033",
+        "API-034",
+        "API-035",
+        "API-046",
+        "API-230"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/vocab/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 131,
+      "requestCount": 9,
+      "successCount": 3,
+      "negativeCount": 6,
+      "statuses": {
+        "200": 3,
+        "401": 1,
+        "404": 5
+      },
+      "cases": [
+        "API-023",
+        "API-029",
+        "API-038",
+        "API-184",
+        "API-186",
+        "API-190",
+        "API-195"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/vocab/:id/review",
+      "source": "server/src/routes/core.routes.js",
+      "line": 137,
+      "requestCount": 27,
+      "successCount": 24,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 24,
+        "400": 1,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-024",
+        "API-040",
+        "API-041",
+        "API-042",
+        "API-043",
+        "API-044",
+        "API-045",
+        "API-047",
+        "API-201",
+        "API-210"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/vocab-progress/stats",
+      "source": "server/src/routes/core.routes.js",
+      "line": 173,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-045",
+        "API-046"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/writing/prompts",
+      "source": "server/src/routes/core.routes.js",
+      "line": 182,
+      "requestCount": 6,
+      "successCount": 5,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 5,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-048",
+        "API-049",
+        "API-050",
+        "API-051",
+        "API-052"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/practice/writing/grade",
+      "source": "server/src/routes/core.routes.js",
+      "line": 190,
+      "requestCount": 10,
+      "successCount": 4,
+      "negativeCount": 6,
+      "statuses": {
+        "200": 4,
+        "400": 2,
+        "401": 1,
+        "403": 1,
+        "429": 2
+      },
+      "cases": [
+        "API-024",
+        "API-054",
+        "API-055",
+        "API-056",
+        "API-057",
+        "API-058",
+        "API-059",
+        "API-060",
+        "API-209",
+        "API-224"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/writing/history",
+      "source": "server/src/routes/core.routes.js",
+      "line": 218,
+      "requestCount": 8,
+      "successCount": 6,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 6,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-053",
+        "API-054",
+        "API-058",
+        "API-060",
+        "API-147",
+        "API-225"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/practice/sentence",
+      "source": "server/src/routes/core.routes.js",
+      "line": 233,
+      "requestCount": 10,
+      "successCount": 5,
+      "negativeCount": 5,
+      "statuses": {
+        "200": 5,
+        "400": 1,
+        "401": 1,
+        "403": 1,
+        "404": 1,
+        "429": 1
+      },
+      "cases": [
+        "API-024",
+        "API-061",
+        "API-062",
+        "API-063",
+        "API-064",
+        "API-065",
+        "API-208"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/sentence/history",
+      "source": "server/src/routes/core.routes.js",
+      "line": 253,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-061",
+        "API-226"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/stats/overview",
+      "source": "server/src/routes/core.routes.js",
+      "line": 260,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-066"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/stats/daily",
+      "source": "server/src/routes/core.routes.js",
+      "line": 317,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-067",
+        "API-227"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/coach/chat",
+      "source": "server/src/routes/core.routes.js",
+      "line": 324,
+      "requestCount": 8,
+      "successCount": 4,
+      "negativeCount": 4,
+      "statuses": {
+        "200": 4,
+        "400": 1,
+        "401": 1,
+        "403": 2
+      },
+      "cases": [
+        "API-024",
+        "API-068",
+        "API-069",
+        "API-070",
+        "API-071",
+        "API-072",
+        "API-211"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/tools/dict",
+      "source": "server/src/routes/core.routes.js",
+      "line": 340,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-023",
+        "API-073",
+        "API-074"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/tools/grammar",
+      "source": "server/src/routes/core.routes.js",
+      "line": 345,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-075"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/kb/search",
+      "source": "server/src/routes/core.routes.js",
+      "line": 351,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-076"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/coach/history",
+      "source": "server/src/routes/core.routes.js",
+      "line": 355,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-068"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/system/status",
+      "source": "server/src/routes/core.routes.js",
+      "line": 361,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-077"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/listening/list",
+      "source": "server/src/routes/core.routes.js",
+      "line": 366,
+      "requestCount": 8,
+      "successCount": 6,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 6,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-078",
+        "API-079",
+        "API-080",
+        "API-081",
+        "API-082",
+        "API-083",
+        "API-228"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/practice/speaking/reply",
+      "source": "server/src/routes/core.routes.js",
+      "line": 382,
+      "requestCount": 6,
+      "successCount": 4,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 4,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-084",
+        "API-085",
+        "API-086",
+        "API-087",
+        "API-089"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/practice/speaking/feedback",
+      "source": "server/src/routes/core.routes.js",
+      "line": 394,
+      "requestCount": 4,
+      "successCount": 1,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-024",
+        "API-088",
+        "API-090",
+        "API-091"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/speaking/history",
+      "source": "server/src/routes/core.routes.js",
+      "line": 410,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-088"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/plan/generate",
+      "source": "server/src/routes/core.routes.js",
+      "line": 416,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "401": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-024",
+        "API-093",
+        "API-094",
+        "API-212"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/plan/current",
+      "source": "server/src/routes/core.routes.js",
+      "line": 428,
+      "requestCount": 6,
+      "successCount": 5,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 5,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-092",
+        "API-093",
+        "API-141",
+        "API-212",
+        "API-213"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/rewards/summary",
+      "source": "server/src/routes/core.routes.js",
+      "line": 435,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-098",
+        "API-104",
+        "API-216"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/usage/summary",
+      "source": "server/src/routes/core.routes.js",
+      "line": 441,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-095"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/rewards/checkin",
+      "source": "server/src/routes/core.routes.js",
+      "line": 445,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-096",
+        "API-097"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/rewards/mall",
+      "source": "server/src/routes/core.routes.js",
+      "line": 450,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-101"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/rewards/redeem",
+      "source": "server/src/routes/core.routes.js",
+      "line": 454,
+      "requestCount": 7,
+      "successCount": 4,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 4,
+        "400": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-101",
+        "API-102",
+        "API-103",
+        "API-104",
+        "API-215",
+        "API-216"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/member/upgrade",
+      "source": "server/src/routes/core.routes.js",
+      "line": 462,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-106",
+        "API-107"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/rewards/invite",
+      "source": "server/src/routes/core.routes.js",
+      "line": 470,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-099",
+        "API-100"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/rewards/member-plans",
+      "source": "server/src/routes/core.routes.js",
+      "line": 475,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-105"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/rewards/membership",
+      "source": "server/src/routes/core.routes.js",
+      "line": 478,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-105",
+        "API-108"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/assessment/start",
+      "source": "server/src/routes/core.routes.js",
+      "line": 487,
+      "requestCount": 7,
+      "successCount": 6,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 6,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-109",
+        "API-110",
+        "API-111",
+        "API-112",
+        "API-113",
+        "API-118"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/assessment/submit",
+      "source": "server/src/routes/core.routes.js",
+      "line": 506,
+      "requestCount": 6,
+      "successCount": 2,
+      "negativeCount": 4,
+      "statuses": {
+        "200": 2,
+        "400": 1,
+        "401": 1,
+        "404": 2
+      },
+      "cases": [
+        "API-024",
+        "API-114",
+        "API-115",
+        "API-116",
+        "API-117",
+        "API-118"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/mock/list",
+      "source": "server/src/routes/core.routes.js",
+      "line": 547,
+      "requestCount": 7,
+      "successCount": 6,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 6,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-119",
+        "API-120",
+        "API-121",
+        "API-122",
+        "API-123",
+        "API-127"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/mock/attempts",
+      "source": "server/src/routes/core.routes.js",
+      "line": 563,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-128"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/mock/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 568,
+      "requestCount": 6,
+      "successCount": 5,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 5,
+        "404": 1
+      },
+      "cases": [
+        "API-119",
+        "API-120",
+        "API-121",
+        "API-122",
+        "API-123",
+        "API-124"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/mock/:id/submit",
+      "source": "server/src/routes/core.routes.js",
+      "line": 581,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-125",
+        "API-126"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/predict",
+      "source": "server/src/routes/core.routes.js",
+      "line": 624,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-129",
+        "API-130"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/profile/summary",
+      "source": "server/src/routes/core.routes.js",
+      "line": 628,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-116"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/grammar/graph",
+      "source": "server/src/routes/core.routes.js",
+      "line": 642,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-131",
+        "API-132"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/grammar/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 649,
+      "requestCount": 20,
+      "successCount": 18,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 18,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-023",
+        "API-132",
+        "API-133"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/grammar/:id/submit",
+      "source": "server/src/routes/core.routes.js",
+      "line": 661,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-024",
+        "API-133",
+        "API-134",
+        "API-135"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/wrong/list",
+      "source": "server/src/routes/core.routes.js",
+      "line": 685,
+      "requestCount": 11,
+      "successCount": 10,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 10,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-042",
+        "API-043",
+        "API-044",
+        "API-116",
+        "API-134",
+        "API-136",
+        "API-137",
+        "API-138"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/wrong/:id/resolved",
+      "source": "server/src/routes/core.routes.js",
+      "line": 697,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-138"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/wrong/:id/retry",
+      "source": "server/src/routes/core.routes.js",
+      "line": 701,
+      "requestCount": 5,
+      "successCount": 2,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 2,
+        "401": 1,
+        "404": 2
+      },
+      "cases": [
+        "API-024",
+        "API-137",
+        "API-138",
+        "API-139"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/recommend",
+      "source": "server/src/routes/core.routes.js",
+      "line": 717,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-140"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/plan/apply-recommend",
+      "source": "server/src/routes/core.routes.js",
+      "line": 745,
+      "requestCount": 6,
+      "successCount": 5,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 5,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-141",
+        "API-213",
+        "API-214"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/notifications",
+      "source": "server/src/routes/core.routes.js",
+      "line": 776,
+      "requestCount": 9,
+      "successCount": 8,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 8,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-142",
+        "API-143",
+        "API-219"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/notifications/:id/read",
+      "source": "server/src/routes/core.routes.js",
+      "line": 782,
+      "requestCount": 5,
+      "successCount": 4,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 4,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-143",
+        "API-219"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/etoc/prompts",
+      "source": "server/src/routes/core.routes.js",
+      "line": 788,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-144",
+        "API-145",
+        "API-146"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/practice/etoc/grade",
+      "source": "server/src/routes/core.routes.js",
+      "line": 795,
+      "requestCount": 4,
+      "successCount": 1,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "401": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-024",
+        "API-147",
+        "API-148",
+        "API-149"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/practice/corpus",
+      "source": "server/src/routes/core.routes.js",
+      "line": 815,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-150"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/words/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 826,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-023",
+        "API-029",
+        "API-038"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/community/feed",
+      "source": "server/src/routes/core.routes.js",
+      "line": 839,
+      "requestCount": 12,
+      "successCount": 10,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 10,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-152",
+        "API-153",
+        "API-154",
+        "API-155",
+        "API-157",
+        "API-196",
+        "API-229"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/community/posts",
+      "source": "server/src/routes/core.routes.js",
+      "line": 845,
+      "requestCount": 10,
+      "successCount": 8,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 8,
+        "400": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-151",
+        "API-152",
+        "API-157",
+        "API-201",
+        "API-217",
+        "API-218"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/community/posts/:id/like",
+      "source": "server/src/routes/core.routes.js",
+      "line": 852,
+      "requestCount": 5,
+      "successCount": 3,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 3,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-024",
+        "API-153",
+        "API-156",
+        "API-218"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/community/posts/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 867,
+      "requestCount": 8,
+      "successCount": 7,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 7,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-154",
+        "API-155",
+        "API-217",
+        "API-218"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/community/groups",
+      "source": "server/src/routes/core.routes.js",
+      "line": 876,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-158"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/community/groups/:id/join",
+      "source": "server/src/routes/core.routes.js",
+      "line": 880,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-024",
+        "API-158",
+        "API-159"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/community/leaderboard",
+      "source": "server/src/routes/core.routes.js",
+      "line": 888,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-160"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/packs",
+      "source": "server/src/routes/core.routes.js",
+      "line": 898,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "401": 1
+      },
+      "cases": [
+        "API-023",
+        "API-161"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/packs/:id",
+      "source": "server/src/routes/core.routes.js",
+      "line": 907,
+      "requestCount": 10,
+      "successCount": 8,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 8,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-023",
+        "API-161",
+        "API-162",
+        "API-163"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/packs/words/:wid/learn",
+      "source": "server/src/routes/core.routes.js",
+      "line": 915,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "401": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-024",
+        "API-162",
+        "API-164"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/overview",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 33,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-175"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/users",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 98,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-178",
+        "API-231"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/users/:id/role",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 120,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-181",
+        "API-182",
+        "API-220"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/users/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 127,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-022",
+        "API-178",
+        "API-180",
+        "API-182"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/users",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 145,
+      "requestCount": 12,
+      "successCount": 8,
+      "negativeCount": 4,
+      "statuses": {
+        "200": 8,
+        "400": 2,
+        "403": 1,
+        "409": 1
+      },
+      "cases": [
+        "API-021",
+        "API-179",
+        "API-201",
+        "API-210",
+        "API-217",
+        "API-220",
+        "API-223",
+        "API-224"
+      ]
+    },
+    {
+      "method": "PUT",
+      "route": "/api/admin/users/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 158,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-180",
+        "API-182",
+        "API-220"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/users/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 177,
+      "requestCount": 6,
+      "successCount": 3,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 3,
+        "400": 1,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-183",
+        "API-202",
+        "API-204",
+        "API-220",
+        "API-223",
+        "API-224"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/orders",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 198,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-176",
+        "API-233"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/content",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 205,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "403": 2
+      },
+      "cases": [
+        "API-022",
+        "API-177",
+        "API-181"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/words",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 216,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-186",
+        "API-188",
+        "API-232"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/words",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 243,
+      "requestCount": 4,
+      "successCount": 1,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1,
+        "409": 1
+      },
+      "cases": [
+        "API-184",
+        "API-185",
+        "API-220"
+      ]
+    },
+    {
+      "method": "PUT",
+      "route": "/api/admin/words/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 257,
+      "requestCount": 4,
+      "successCount": 1,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-186",
+        "API-187",
+        "API-220"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/words/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 270,
+      "requestCount": 4,
+      "successCount": 3,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 3,
+        "403": 1
+      },
+      "cases": [
+        "API-190",
+        "API-220"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/words/import",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 279,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-188",
+        "API-189",
+        "API-220"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/datasets",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 354,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-191"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/datasets/:id/words",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 359,
+      "requestCount": 9,
+      "successCount": 7,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 7,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-192",
+        "API-193",
+        "API-195",
+        "API-221",
+        "API-222",
+        "API-235"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/datasets/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 365,
+      "requestCount": 8,
+      "successCount": 5,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 5,
+        "400": 1,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-191",
+        "API-195",
+        "API-220",
+        "API-221",
+        "API-222"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/datasets/import",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 377,
+      "requestCount": 10,
+      "successCount": 5,
+      "negativeCount": 5,
+      "statuses": {
+        "200": 5,
+        "400": 4,
+        "403": 1
+      },
+      "cases": [
+        "API-192",
+        "API-193",
+        "API-194",
+        "API-220",
+        "API-221",
+        "API-222"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/posts",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 404,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-196",
+        "API-234"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/posts/:id/hide",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 413,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-196",
+        "API-220"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/posts/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 420,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-196",
+        "API-220"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/admin/site",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 429,
+      "requestCount": 3,
+      "successCount": 2,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 2,
+        "403": 1
+      },
+      "cases": [
+        "API-022",
+        "API-198",
+        "API-200"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/admin/site",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 432,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "400": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-197",
+        "API-199",
+        "API-220"
+      ]
+    },
+    {
+      "method": "PUT",
+      "route": "/api/admin/site/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 439,
+      "requestCount": 4,
+      "successCount": 2,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 2,
+        "403": 1,
+        "404": 1
+      },
+      "cases": [
+        "API-198",
+        "API-199",
+        "API-220"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "route": "/api/admin/site/:id",
+      "source": "server/src/routes/admin.routes.js",
+      "line": 448,
+      "requestCount": 2,
+      "successCount": 1,
+      "negativeCount": 1,
+      "statuses": {
+        "200": 1,
+        "403": 1
+      },
+      "cases": [
+        "API-200",
+        "API-220"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/payments/products",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 7,
+      "requestCount": 1,
+      "successCount": 1,
+      "negativeCount": 0,
+      "statuses": {
+        "200": 1
+      },
+      "cases": [
+        "API-003"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/payments/orders",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 12,
+      "requestCount": 7,
+      "successCount": 4,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 4,
+        "400": 2,
+        "401": 1
+      },
+      "cases": [
+        "API-024",
+        "API-165",
+        "API-166",
+        "API-170",
+        "API-223"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/payments/orders/:id",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 20,
+      "requestCount": 3,
+      "successCount": 1,
+      "negativeCount": 2,
+      "statuses": {
+        "200": 1,
+        "404": 2
+      },
+      "cases": [
+        "API-167"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/payments/mock-pay",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 27,
+      "requestCount": 6,
+      "successCount": 3,
+      "negativeCount": 3,
+      "statuses": {
+        "200": 3,
+        "401": 1,
+        "404": 2
+      },
+      "cases": [
+        "API-024",
+        "API-167",
+        "API-168",
+        "API-169",
+        "API-171",
+        "API-223"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/payments/notify/wechat",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 37,
+      "requestCount": 1,
+      "successCount": 0,
+      "negativeCount": 1,
+      "statuses": {
+        "400": 1
+      },
+      "cases": [
+        "API-172"
+      ]
+    },
+    {
+      "method": "POST",
+      "route": "/api/payments/notify/alipay",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 44,
+      "requestCount": 1,
+      "successCount": 1,
+      "negativeCount": 0,
+      "statuses": {
+        "200": 1
+      },
+      "cases": [
+        "API-173"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/payments/return/alipay",
+      "source": "server/src/routes/pay.routes.js",
+      "line": 50,
+      "requestCount": 1,
+      "successCount": 1,
+      "negativeCount": 0,
+      "statuses": {
+        "302": 1
+      },
+      "cases": [
+        "API-174"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/health",
+      "source": "server/src/app.js",
+      "line": 47,
+      "requestCount": 1,
+      "successCount": 1,
+      "negativeCount": 0,
+      "statuses": {
+        "200": 1
+      },
+      "cases": [
+        "API-001"
+      ]
+    },
+    {
+      "method": "GET",
+      "route": "/api/site",
+      "source": "server/src/app.js",
+      "line": 52,
+      "requestCount": 6,
+      "successCount": 6,
+      "negativeCount": 0,
+      "statuses": {
+        "200": 6
+      },
+      "cases": [
+        "API-002",
+        "API-197",
+        "API-198",
+        "API-200"
+      ]
+    }
+  ]
+}

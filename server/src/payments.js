@@ -85,9 +85,12 @@ export function getOrder(id, userId) {
 }
 
 export function markPaid(outTradeNo, txnId, provider, raw) {
-  const o = db.prepare('SELECT * FROM orders WHERE id=?').get(outTradeNo)
+  return db.transaction(() => {
+  const o = db.prepare('SELECT * FROM orders WHERE id=? FOR UPDATE').get(outTradeNo)
   if (!o) return { ok: false, error: '订单不存在' }
+  if (o.provider !== provider) return { ok: false, error: '支付渠道不匹配' }
   if (o.status === 'paid') return { ok: true, already: true }
+  if (o.status !== 'pending') return { ok: false, error: '订单状态不可支付' }
   db.prepare("UPDATE orders SET status='paid', transaction_id=?, paid_at=to_char(now(),'YYYY-MM-DD HH24:MI:SS'), raw_json=? WHERE id=?")
     .run(txnId || '', JSON.stringify(raw || {}).slice(0, 4000), outTradeNo)
   if (o.type === 'member' && o.days) upgradeMembership(o.user_id, Number(o.days))
@@ -97,6 +100,7 @@ export function markPaid(outTradeNo, txnId, provider, raw) {
     db.prepare('INSERT INTO point_logs (user_id, action, points, note, date) VALUES (?,?,?,?,?)').run(o.user_id, 'purchase', pts, '购买积分包', todayStr())
   }
   return { ok: true, order: o }
+  })
 }
 
 export function handleWechatNotify(body) {

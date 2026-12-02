@@ -1,0 +1,23 @@
+{
+  "run": "2026-12-02T02-40-27-875Z-zy7v0",
+  "output": "D:\\Git_Ku\\British-flow-through\\artifacts\\e2e-ui\\2026-12-02T02-40-27-875Z-zy7v0",
+  "email": "ui-2026-12-02t02-40-27-875z-zy7v0@example.test",
+  "registered": true,
+  "onboarded": true,
+  "pass": 90,
+  "fail": 0,
+  "skip": 0,
+  "finished": false,
+  "preservedSpace": false,
+  "stopReason": null,
+  "navigationOrigins": [
+    "http://127.0.0.1:4400",
+    "http://127.0.0.1:4410"
+  ],
+  "limitations": [
+    "This consolidated runner has only been syntax checked; component steps were run separately on 2026-12-02.",
+    "Only script navigation is constrained; no network sandbox or interception. Server AI/SMTP/live-payment configuration must be disabled.",
+    "No real microphone, live payments, external AI/SMTP or full service-worker offline test.",
+    "First-option test answers are not a perfect-score oracle."
+  ]
+}

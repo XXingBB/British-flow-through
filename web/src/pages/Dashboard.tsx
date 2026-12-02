@@ -7,7 +7,7 @@ import { Icon, ProgressRing, Radar, StatCard, StatCard as _S, Spinner, toast } f
 interface Overview {
   learned: number; totalWords: number; dueToday: number; streak: number
   mastered: number; review: number; minutes: number; writings: number; sentences: number; aiCalls: number
-  avgWriting: number; radar: Record<string, number>; last14: { date: string; minutes: number; words: number; writings: number }[]
+  avgWriting: number; radar: Record<string, number>; last14: { date: string; minutes: number; words: number; writings: number; sentences: number }[]
   examGoal: string | null; targetScore: string | null; examDate: string | null
 }
 
@@ -60,7 +60,7 @@ export default function Dashboard() {
   ]
 
   return (
-    <div className="space-y-5 animate-fade-up">
+    <div className="space-y-5 animate-fade-up min-w-0">
       {/* 问候 */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -93,9 +93,9 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid lg:grid-cols-3 gap-5 min-w-0">
         {/* 左：主区 */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
           {/* 今日学习 hero */}
           <div className="card p-5 md:p-6 bg-gradient-to-br from-brand-600 to-indigo-800 text-white border-0 overflow-hidden relative">
             <div className="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
@@ -103,7 +103,7 @@ export default function Dashboard() {
               <div className="rounded-2xl bg-white/10 backdrop-blur p-2">
                 <ProgressRing value={todayPct} size={120} stroke={12} tone="green" label={`${today?.minutes || 0}′`} sub={`今日 / 目标 ${dayGoal}′`} />
               </div>
-              <div className="flex-1 min-w-[180px]">
+              <div className="flex-1 min-w-0 basis-44">
                 <div className="text-white/70 text-sm">今日学习时长</div>
                 <div className="text-2xl font-extrabold mt-0.5">{todayPct >= 100 ? '目标达成 🎉' : '继续加油 💪'}</div>
                 <div className="flex flex-wrap gap-2 mt-4">
@@ -124,14 +124,14 @@ export default function Dashboard() {
           </div>
 
           {/* 快捷入口 */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0">
             {quick.map((q) => (
               <button key={q.title}
                 onClick={() => q.action === 'coach' ? window.dispatchEvent(new Event('bft:open-coach')) : nav(q.to!)}
-                className="card p-4 text-left hover:-translate-y-0.5 hover:shadow-md transition">
+                className="card p-3 sm:p-4 text-left min-w-0 break-words hover:-translate-y-0.5 hover:shadow-md transition">
                 <div className={`w-10 h-10 rounded-xl grid place-items-center ${q.tone}`}><Icon name={q.icon} /></div>
                 <div className="font-bold text-slate-900 mt-3 text-[15px]">{q.title}</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{q.desc}</div>
+                <div className="text-[11px] text-slate-400 mt-0.5 break-words">{q.desc}</div>
               </button>
             ))}
           </div>
@@ -168,12 +168,12 @@ export default function Dashboard() {
             </div>
             <div className="flex items-end justify-between gap-1.5 h-32">
               {(ov?.last14 || []).map((d) => (
-                <div key={d.date} className="flex-1 flex flex-col items-center gap-1.5 group">
+                <div key={d.date} className="flex-1 min-w-0 flex flex-col items-center gap-1.5 group">
                   <div className="w-full flex items-end justify-center" style={{ height: 100 }}>
                     <div className="w-full max-w-[18px] rounded-md bg-gradient-to-t from-brand-600 to-brand-300 transition-all group-hover:from-brand-700"
                       style={{ height: `${Math.max(4, (d.minutes / maxMin) * 100)}%` }} title={`${d.date} · ${d.minutes}分钟`} />
                   </div>
-                  <span className="text-[9px] text-slate-300">{d.date.slice(5)}</span>
+                  <span className="text-[9px] text-slate-400 whitespace-nowrap [writing-mode:vertical-rl] sm:[writing-mode:horizontal-tb]">{d.date.slice(5)}</span>
                 </div>
               ))}
             </div>
@@ -181,7 +181,7 @@ export default function Dashboard() {
         </div>
 
         {/* 右：能力雷达 */}
-        <div className="space-y-5">
+        <div className="space-y-5 min-w-0">
           <div className="card p-5">
             <div className="flex items-center justify-between mb-2">
               <div className="section-title">能力雷达</div>
@@ -202,7 +202,7 @@ export default function Dashboard() {
             <div className="space-y-2.5">
               <TaskRow done={(today?.words || 0) > 0} icon="book" title="词汇复习" sub={`已完成 ${today?.words || 0} 个`} to="/vocab" />
               <TaskRow done={(today?.writings || 0) > 0} icon="pen" title="写作批改" sub={`已完成 ${today?.writings || 0} 篇`} to="/writing" />
-              <TaskRow done={(ov?.sentences || 0) > 0} icon="layers" title="词连句训练" sub={`共 ${ov?.sentences || 0} 次`} to="/word-sentence" />
+              <TaskRow done={(today?.sentences || 0) > 0} icon="layers" title="词连句训练" sub={`今日 ${today?.sentences || 0} 次`} to="/word-sentence" />
             </div>
           </div>
 

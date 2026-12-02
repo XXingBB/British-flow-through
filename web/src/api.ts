@@ -44,21 +44,38 @@ export interface WritingResult {
 }
 
 const TOKEN_KEY = 'bft_token'
+const SESSION_VERSION_KEY = 'bft_session_version'
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+const sessionVersion = () => localStorage.getItem(SESSION_VERSION_KEY) || ''
+const writeToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+export const setToken = (t: string | null) => {
+  // Login/logout changes identity; an access-token rotation does not.
+  localStorage.setItem(SESSION_VERSION_KEY, crypto.randomUUID())
+  writeToken(t)
+}
+
+function requestError(message: string, status?: number, code?: string) {
+  return Object.assign(new Error(message), { status, code })
+}
 
 let refreshing: Promise<boolean> | null = null
-async function tryRefresh(): Promise<boolean> {
-  if (!refreshing) {
-    refreshing = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+let refreshingSession = ''
+async function tryRefresh(originalSession: string): Promise<boolean> {
+  if (!refreshing || refreshingSession !== originalSession) {
+    refreshingSession = originalSession
+    const pending = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
       .then(async (r) => {
-        if (!r.ok) return false
+        // A transport/server failure does not mean that the session expired.
+        if (sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
+        if (r.status === 401 || r.status === 403) return false
+        if (!r.ok) throw requestError('暂时无法验证登录状态，请稍后重试', r.status)
         const d = await r.json()
-        if (d.accessToken) { setToken(d.accessToken); return true }
-        return false
+        if (sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
+        if (d.accessToken) { writeToken(d.accessToken); return true }
+        throw requestError('登录服务响应异常，请重试')
       })
-      .catch(() => false)
-      .finally(() => setTimeout(() => (refreshing = null), 100))
+      .finally(() => { if (refreshing === pending) refreshing = null })
+    refreshing = pending
   }
   return refreshing
 }
@@ -66,25 +83,42 @@ async function tryRefresh(): Promise<boolean> {
 async function request<T = any>(path: string, opts: { method?: string; body?: any; auth?: boolean; retry?: boolean } = {}): Promise<T> {
   const { method = 'GET', body, auth = true, retry = true } = opts
   const headers: Record<string, string> = {}
+  const sessionToken = auth ? getToken() : null
+  const originalSession = sessionVersion()
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth) {
-    const t = getToken()
+    const t = sessionToken
     if (t) headers.Authorization = `Bearer ${t}`
   }
-  const res = await fetch('/api' + path, {
-    method, headers, credentials: 'include',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
+  let res: Response
+  try {
+    res = await fetch('/api' + path, {
+      method, headers, credentials: 'include',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw requestError(navigator.onLine ? '网络连接失败，请检查网络后重试' : '当前处于离线状态，请联网后重试', undefined, 'NETWORK_ERROR')
+  }
   if (res.status === 401 && auth && retry) {
-    const ok = await tryRefresh()
+    if (sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
+    // Another parallel request may already have rotated this session's token.
+    if (getToken() && getToken() !== sessionToken) return request<T>(path, { ...opts, retry: false })
+    const ok = await tryRefresh(originalSession)
     if (ok) return request<T>(path, { ...opts, retry: false })
     setToken(null)
-    if (!location.pathname.startsWith('/login')) location.href = '/login'
-    throw new Error('未登录')
+    window.dispatchEvent(new Event('bft:auth-expired'))
+    throw requestError('登录已过期，请重新登录', 401, 'AUTH_EXPIRED')
   }
   let data: any = null
   try { data = await res.json() } catch {}
+  if (auth && sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
   if (!res.ok) {
+    if (res.status === 401 && auth) {
+      if (sessionVersion() === originalSession) {
+        setToken(null)
+        window.dispatchEvent(new Event('bft:auth-expired'))
+      }
+    }
     const err: any = new Error(data?.error || `请求失败(${res.status})`)
     err.code = data?.code
     err.status = res.status
@@ -94,6 +128,10 @@ async function request<T = any>(path: string, opts: { method?: string; body?: an
     }
     throw err
   }
+  if (auth && method !== 'GET') {
+    // Learning rewards and purchases may change the balance on the current page.
+    window.dispatchEvent(new CustomEvent('bft:points-changed', { detail: { balance: data?.balance } }))
+  }
   return data as T
 }
 
@@ -101,6 +139,7 @@ export const api = {
   get: <T = any>(p: string) => request<T>(p),
   post: <T = any>(p: string, body?: any) => request<T>(p, { method: 'POST', body }),
   put: <T = any>(p: string, body?: any) => request<T>(p, { method: 'PUT', body }),
+  delete: <T = any>(p: string) => request<T>(p, { method: 'DELETE' }),
   auth: {
     sendCode: (email: string, purpose = 'register') => request('/auth/send-code', { method: 'POST', body: { email, purpose }, auth: false }),
     register: (b: any) => request('/auth/register', { method: 'POST', body: b, auth: false }),

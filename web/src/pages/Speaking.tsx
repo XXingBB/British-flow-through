@@ -1,5 +1,5 @@
 import { costSuffix } from '../featureCosts'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner, toast } from '../components/ui'
 
@@ -26,44 +26,61 @@ export default function Speaking() {
   const [recog, setRecog] = useState(false)
   const recRef = useRef<any>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const sessionVersion = useRef(0)
+  const requestLock = useRef(false)
+
+  function stopDictation() {
+    const rec = recRef.current; recRef.current = null
+    if (rec) { rec.onresult = null; rec.onend = null; rec.onerror = null; try { rec.abort() } catch {} }
+    setRecog(false)
+  }
+  useEffect(() => () => { ++sessionVersion.current; stopDictation() }, [])
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }) }, [msgs, busy])
 
   function start(sc = scenario) {
     const cfg = SCENARIOS.find((s) => s.key === sc)!
+    ++sessionVersion.current
+    stopDictation(); setInput(''); setBusy(false); requestLock.current = false
     setScenario(sc); setStarted(true); setFeedback(null)
     setMsgs([{ role: 'assistant', content: cfg.opener }])
   }
 
   async function send(text?: string) {
     const content = (text ?? input).trim()
-    if (!content || busy) return
+    if (!content || requestLock.current) return
+    requestLock.current = true
+    const version = sessionVersion.current
     const next: Msg[] = [...msgs, { role: 'user', content }]
-    setMsgs(next); setInput(''); setBusy(true)
-    setTimeout(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }), 50)
+    setMsgs(next); setInput(''); setBusy(true); setFeedback(null)
     try {
       const d = await api.post('/practice/speaking/reply', { scenario, messages: next })
+      if (version !== sessionVersion.current) return
       setMsgs([...next, { role: 'assistant', content: d.reply }])
-      setTimeout(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }), 50)
-    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+    } catch (e: any) { if (version === sessionVersion.current) { setMsgs(msgs); setInput(content); toast(e.message, 'err') } } finally { if (version === sessionVersion.current) { requestLock.current = false; setBusy(false) } }
   }
 
   async function getFeedback() {
-    if (!msgs.length) return
+    if (!msgs.some((m) => m.role === 'user') || requestLock.current) return
+    requestLock.current = true
+    const version = sessionVersion.current
     setBusy(true)
     try {
       const d = await api.post('/practice/speaking/feedback', { scenario, messages: msgs })
-      setFeedback(d.feedback)
-    } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
+      if (version === sessionVersion.current) setFeedback(d.feedback)
+    } catch (e: any) { if (version === sessionVersion.current) toast(e.message, 'err') } finally { if (version === sessionVersion.current) { requestLock.current = false; setBusy(false) } }
   }
 
   function dictate() {
+    if (recRef.current || busy) return
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
     if (!SR) return toast('当前浏览器不支持语音输入（建议用 Chrome/Edge）', 'err')
     const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false
+    const version = sessionVersion.current
     let finalText = ''
-    r.onresult = (e: any) => { let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; finalText = t; setInput(t) }
-    r.onerror = () => { setRecog(false) }
-    r.onend = () => { setRecog(false); if (finalText) setInput(finalText) }
-    recRef.current = r; setRecog(true); r.start()
+    r.onresult = (e: any) => { if (version !== sessionVersion.current) return; let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; finalText = t; setInput(t) }
+    r.onerror = () => { if (version === sessionVersion.current) { recRef.current = null; setRecog(false); toast('语音输入失败，请检查权限后重试', 'err') } }
+    r.onend = () => { if (version !== sessionVersion.current) return; recRef.current = null; setRecog(false); if (finalText) setInput(finalText) }
+    recRef.current = r; setRecog(true); try { r.start() } catch { recRef.current = null; setRecog(false); toast('无法启动语音输入', 'err') }
   }
 
   const cur = SCENARIOS.find((s) => s.key === scenario)!
@@ -90,13 +107,13 @@ export default function Speaking() {
       <div className="grid lg:grid-cols-3 gap-4">
         {/* 对话区 */}
         <div className="lg:col-span-2 card flex flex-col" style={{ height: 'min(64vh, 620px)' }}>
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-100">
             <div className="w-8 h-8 rounded-lg bg-brand-600 text-white grid place-items-center"><Icon name="bot" className="w-4 h-4" /></div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="font-bold text-slate-900 text-sm">{cur.emoji} {cur.name} · AI 考官</div>
               <div className="text-[11px] text-emerald-500">● 在线 · 全程英文</div>
             </div>
-            {started && <button onClick={getFeedback} disabled={busy} className="btn-soft !py-1.5 !px-3 text-xs">结束并反馈{costSuffix('speaking')}</button>}
+            {started && <button onClick={getFeedback} disabled={busy || !msgs.some((m) => m.role === 'user')} className="btn-soft !py-1.5 !px-3 text-xs">结束并反馈{costSuffix('speaking')}</button>}
           </div>
           <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/60">
             {!started ? (
@@ -124,8 +141,8 @@ export default function Speaking() {
                 <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
                   placeholder="用英文回答…（可点🎤语音输入）" className="input resize-none max-h-24 py-2.5" />
-                <button onClick={dictate} className={`btn !px-3 !py-3 ${recog ? 'bg-rose-500 text-white' : 'btn-ghost'}`}>🎤</button>
-                <button onClick={() => send()} disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
+                <button onClick={dictate} disabled={recog || busy} aria-label="语音输入" className={`btn !px-3 !py-3 ${recog ? 'bg-rose-500 text-white' : 'btn-ghost'}`}>🎤</button>
+                <button onClick={() => send()} aria-label="发送回答" disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
               </div>
             </div>
           )}

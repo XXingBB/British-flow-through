@@ -1,6 +1,7 @@
 // 纯积分消耗模型（无会员/无免费额度）
 import { db } from './db.js'
 import { spendPoints, getPoints } from './rewards.js'
+import { lockFeatureResources } from './record-locks.js'
 
 export const FEATURES = {
   writing: { key: 'writing', name: '写作 AI 批改', unit: '次', costPoints: 10, icon: 'pen' },
@@ -33,14 +34,36 @@ export function usageSummary(userId) {
 }
 
 // 每次使用功能直接按 costPoints 扣积分；余额不足则拒绝
-export function consumeFeature(userId, feature) {
+export function checkFeature(userId, feature) {
   const cfg = FEATURES[feature]
   if (!cfg) return { ok: false, reason: '未知功能' }
   const bal = getPoints(userId).balance
   if (bal < cfg.costPoints) {
     return { ok: false, code: 'INSUFFICIENT_POINTS', charged: 0, costPoints: cfg.costPoints, balance: bal, reason: `积分不足：本次「${cfg.name}」需 ${cfg.costPoints} 积分，当前余额 ${bal}。请购买积分套餐后再试。` }
   }
-  spendPoints(userId, cfg.costPoints, `消耗·${cfg.name}`)
-  incUsage(userId, feature)
-  return { ok: true, charged: cfg.costPoints, costPoints: cfg.costPoints, balance: getPoints(userId).balance }
+  return { ok: true, costPoints: cfg.costPoints, balance: bal }
+}
+
+export function consumeFeature(userId, feature) {
+  return db.transaction(() => {
+    const check = checkFeature(userId, feature)
+    if (!check.ok) return check
+    const cfg = FEATURES[feature]
+    const spent = spendPoints(userId, cfg.costPoints, `消耗·${cfg.name}`)
+    // The conditional debit also protects two server processes spending the same
+    // balance. A preflight check is never treated as a successful payment.
+    if (!spent) return { ok: false, code: 'INSUFFICIENT_POINTS', charged: 0, costPoints: cfg.costPoints, balance: getPoints(userId).balance, reason: '积分余额已变化，请确认余额后重试。' }
+    incUsage(userId, feature)
+    return { ok: true, charged: cfg.costPoints, costPoints: cfg.costPoints, balance: spent.balance }
+  })
+}
+
+export function commitFeature(userId, feature, save, { wordId } = {}) {
+  return db.transaction(() => {
+    lockFeatureResources(userId, wordId)
+    const gate = consumeFeature(userId, feature)
+    if (!gate.ok) return { gate }
+    const payload = save()
+    return { gate, payload, balance: getPoints(userId).balance }
+  })
 }

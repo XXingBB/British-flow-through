@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, StatCard, toast, BrandMark } from '../components/ui'
+import Dialog from '../components/Dialog'
 
 const TEMPLATE_CSV = `word,meaning,phonetic,pos,exam,difficulty,tags
 zeal,热情；热忱,/ziːl/,n.,cet6,中等,"核心,高频"
@@ -22,14 +23,13 @@ const TABS = [
   { key: 'orders', label: '订单管理', icon: 'chart' },
 ]
 
-function Modal({ title, children, onClose }: any) {
+function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const titleId = useId()
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 grid place-items-center px-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4"><div className="text-lg font-bold text-slate-900">{title}</div><button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><Icon name="x" /></button></div>
-        {children}
-      </div>
-    </div>
+    <Dialog open onClose={onClose} labelledBy={titleId} className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90dvh] overflow-y-auto animate-pop">
+      <div className="flex items-center justify-between mb-4"><h2 id={titleId} className="text-lg font-bold text-slate-900">{title}</h2><button type="button" aria-label={`关闭${title}`} onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><Icon name="x" /></button></div>
+      {children}
+    </Dialog>
   )
 }
 
@@ -50,6 +50,9 @@ export default function Admin() {
   const [userModal, setUserModal] = useState<any>(null)
   const [userForm, setUserForm] = useState<any>({ role: 'user', examGoal: 'cet4' })
   const [userDetail, setUserDetail] = useState<any>(null)
+  const [userSaving, setUserSaving] = useState(false)
+  const [userEditLoadingId, setUserEditLoadingId] = useState<number | null>(null)
+  const userEditRequest = useRef(0)
   // words
   const [words, setWords] = useState<any[]>([])
   const [wordTotal, setWordTotal] = useState(0)
@@ -84,9 +87,31 @@ export default function Admin() {
   async function loadPosts(keyword = postQ) { try { const d = await api.get('/admin/posts?limit=100&q=' + encodeURIComponent(keyword)); setPosts(d.items) } catch (e: any) { toast(e.message, 'err') } }
   async function toggleHide(p: any) { try { await api.post('/admin/posts/' + p.id + '/hide', {}); loadPosts() } catch (e: any) { toast(e.message, 'err') } }
   async function delPost(p: any) { if (!confirm('删除该帖子？')) return; try { await api.delete('/admin/posts/' + p.id); toast('已删除'); loadPosts() } catch (e: any) { toast(e.message, 'err') } }
-  function openNewUser() { setUserModal({}); setUserForm({ email: '', password: '', nickname: '', examGoal: 'cet4', targetScore: '', role: 'user' }) }
-  function openEditUser(u: any) { setUserModal(u); setUserForm({ nickname: u.nickname || '', examGoal: u.examGoal || 'cet4', targetScore: '', role: u.role || 'user' }) }
-  async function saveUser() { try { if (userModal?.id) await api.put('/admin/users/' + userModal.id, userForm); else await api.post('/admin/users', userForm); toast('已保存'); setUserModal(null); loadUsers(); loadOverview() } catch (e: any) { toast(e.message, 'err') } }
+  function openNewUser() { userEditRequest.current++; setUserEditLoadingId(null); setUserModal({}); setUserForm({ email: '', password: '', nickname: '', examGoal: 'cet4', targetScore: '', role: 'user' }) }
+  async function openEditUser(u: any) {
+    const request = ++userEditRequest.current
+    setUserEditLoadingId(u.id)
+    try {
+      // The table intentionally omits targetScore; fetch the authoritative profile before editing.
+      const detail = await api.get('/admin/users/' + u.id)
+      if (request !== userEditRequest.current) return
+      const profile = detail.user
+      setUserForm({ nickname: profile.nickname ?? '', examGoal: profile.examGoal ?? '', targetScore: profile.targetScore ?? '', examDate: profile.examDate ?? '', role: profile.role || 'user' })
+      setUserModal(profile)
+    } catch (e: any) { if (request === userEditRequest.current) toast(e.message, 'err') }
+    finally { if (request === userEditRequest.current) setUserEditLoadingId(null) }
+  }
+  async function saveUser() {
+    if (userSaving) return
+    setUserSaving(true)
+    try {
+      if (userModal?.id) await api.put('/admin/users/' + userModal.id, userForm)
+      else await api.post('/admin/users', userForm)
+      toast('已保存'); setUserModal(null)
+      await Promise.all([loadUsers(), loadOverview()])
+    } catch (e: any) { toast(e.message, 'err') }
+    finally { setUserSaving(false) }
+  }
   async function delUser(u: any) { if (!confirm(`删除用户「${u.email}」及其全部数据？`)) return; try { await api.delete('/admin/users/' + u.id); toast('已删除'); loadUsers(); loadOverview() } catch (e: any) { toast(e.message, 'err') } }
   async function viewUser(u: any) { try { setUserDetail(await api.get('/admin/users/' + u.id)) } catch (e: any) { toast(e.message, 'err') } }
   async function loadWords() {
@@ -293,9 +318,9 @@ export default function Admin() {
                 </div>
               )}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div><label className="label">数据集名称</label><input className="input" value={dsName} onChange={(e) => setDsName(e.target.value)} placeholder="如：考研核心词汇 2026" /></div>
-                <div><label className="label">考试</label><select className="input" value={dsExam} onChange={(e) => setDsExam(e.target.value)}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>
-                <div><label className="label">文件 (.csv/.json)</label><input id="ds-file" type="file" accept=".csv,.json,application/json,text/csv" onChange={onDatasetFile} className="input !py-1.5 text-xs" /></div>
+                <div><label htmlFor="admin-dataset-name" className="label">数据集名称</label><input id="admin-dataset-name" className="input" value={dsName} onChange={(e) => setDsName(e.target.value)} placeholder="如：考研核心词汇 2026" /></div>
+                <div><label htmlFor="admin-dataset-exam" className="label">考试</label><select id="admin-dataset-exam" className="input" value={dsExam} onChange={(e) => setDsExam(e.target.value)}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>
+                <div><label htmlFor="ds-file" className="label">文件 (.csv/.json)</label><input id="ds-file" type="file" accept=".csv,.json,application/json,text/csv" onChange={onDatasetFile} className="input !py-1.5 text-xs" /></div>
                 <div className="flex items-end"><button onClick={importDataset} disabled={dsBusy} className="btn-primary w-full !py-2.5">{dsBusy ? <Spinner className="w-4 h-4" /> : <Icon name="layers" className="w-4 h-4" />}导入数据集</button></div>
               </div>
               {dsFileName && <div className="text-xs text-slate-400 mt-2">已选：{dsFileName}（{dsFormat.toUpperCase()}，{dsContent.length} 字符）</div>}
@@ -327,7 +352,7 @@ export default function Admin() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
               <div className="section-title">社区管理 <span className="text-sm font-normal text-slate-400">共 {posts.length} 帖</span></div>
-              <div className="flex gap-2"><input value={postQ} onChange={(e) => setPostQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadPosts(postQ)} placeholder="搜索内容/作者" className="input !py-2 !w-48" /><button onClick={() => loadPosts(postQ)} className="btn-ghost !py-2">搜索</button></div>
+              <div className="flex gap-2"><input aria-label="搜索帖子内容或作者" value={postQ} onChange={(e) => setPostQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadPosts(postQ)} placeholder="搜索内容/作者" className="input !py-2 !w-48" /><button onClick={() => loadPosts(postQ)} className="btn-ghost !py-2">搜索</button></div>
             </div>
             <div className="space-y-2.5">
               {posts.map((p) => (
@@ -394,7 +419,7 @@ export default function Admin() {
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
               <div className="section-title">用户管理 <span className="text-sm font-normal text-slate-400">共 {ov.kpi.users} 人</span></div>
-              <div className="flex gap-2"><input value={userQ} onChange={(e) => setUserQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadUsers(userQ)} placeholder="搜索邮箱/昵称" className="input !py-2 !w-48" /><button onClick={() => loadUsers(userQ)} className="btn-ghost !py-2">搜索</button><button onClick={openNewUser} className="btn-primary !py-2">+ 新增用户</button></div>
+              <div className="flex gap-2"><input aria-label="搜索用户邮箱或昵称" value={userQ} onChange={(e) => setUserQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && loadUsers(userQ)} placeholder="搜索邮箱/昵称" className="input !py-2 !w-48" /><button onClick={() => loadUsers(userQ)} className="btn-ghost !py-2">搜索</button><button onClick={openNewUser} className="btn-primary !py-2">+ 新增用户</button></div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[760px]">
@@ -410,7 +435,7 @@ export default function Admin() {
                       <td className="py-2.5 pr-3 text-slate-600">{u.aiToday}</td>
                       <td className="py-2.5 pr-3 text-slate-600">{u.learned}</td>
                       <td className="py-2.5 pr-3 text-[11px] text-slate-400">{u.createdAt}</td>
-                      <td className="py-2.5 whitespace-nowrap space-x-2"><button onClick={() => viewUser(u)} className="text-xs text-slate-500 font-semibold">详情</button><button onClick={() => openEditUser(u)} className="text-xs text-brand-600 font-semibold">编辑</button><button onClick={() => toggleRole(u)} className="text-xs text-brand-600 font-semibold">{u.role === 'admin' ? '取消管理员' : '设为管理员'}</button><button onClick={() => delUser(u)} className="text-xs text-rose-500 font-semibold">删除</button></td>
+                      <td className="py-2.5 whitespace-nowrap space-x-2"><button onClick={() => viewUser(u)} className="text-xs text-slate-500 font-semibold">详情</button><button aria-busy={userEditLoadingId === u.id} onClick={() => openEditUser(u)} className="text-xs text-brand-600 font-semibold">{userEditLoadingId === u.id ? '加载中…' : '编辑'}</button><button onClick={() => toggleRole(u)} className="text-xs text-brand-600 font-semibold">{u.role === 'admin' ? '取消管理员' : '设为管理员'}</button><button onClick={() => delUser(u)} className="text-xs text-rose-500 font-semibold">删除</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -432,13 +457,13 @@ export default function Admin() {
       {userModal && (
         <Modal title={userModal.id ? '编辑用户' : '新增用户'} onClose={() => setUserModal(null)}>
           <div className="grid grid-cols-2 gap-3">
-            {!userModal.id && <><div className="col-span-2"><label className="label">邮箱 *</label><input className="input" value={userForm.email || ''} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} placeholder="user@example.com" /></div><div className="col-span-2"><label className="label">初始密码 *</label><input className="input" value={userForm.password || ''} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} placeholder="至少 6 位" /></div></>}
-            <div><label className="label">昵称</label><input className="input" value={userForm.nickname || ''} onChange={(e) => setUserForm({ ...userForm, nickname: e.target.value })} /></div>
-            <div><label className="label">目标考试</label><select className="input" value={userForm.examGoal || 'cet4'} onChange={(e) => setUserForm({ ...userForm, examGoal: e.target.value })}><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>
-            <div><label className="label">目标分</label><input className="input" value={userForm.targetScore || ''} onChange={(e) => setUserForm({ ...userForm, targetScore: e.target.value })} /></div>
-            <div><label className="label">角色</label><select className="input" value={userForm.role || 'user'} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
+            {!userModal.id && <><div className="col-span-2"><label htmlFor="admin-user-email" className="label">邮箱 *</label><input id="admin-user-email" type="email" autoComplete="off" className="input" value={userForm.email || ''} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} placeholder="user@example.com" /></div><div className="col-span-2"><label htmlFor="admin-user-password" className="label">初始密码 *</label><input id="admin-user-password" type="password" autoComplete="new-password" minLength={6} className="input" value={userForm.password || ''} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} placeholder="至少 6 位" /></div></>}
+            <div><label htmlFor="admin-user-nickname" className="label">昵称</label><input id="admin-user-nickname" autoComplete="off" maxLength={80} className="input" value={userForm.nickname || ''} onChange={(e) => setUserForm({ ...userForm, nickname: e.target.value })} /></div>
+            <div><label htmlFor="admin-user-exam" className="label">目标考试</label><select id="admin-user-exam" className="input" value={userForm.examGoal ?? ''} onChange={(e) => setUserForm({ ...userForm, examGoal: e.target.value })}><option value="">未设置</option><option value="cet4">四级</option><option value="cet6">六级</option><option value="kaoyan">考研</option><option value="toefl">托福</option><option value="ielts">雅思</option></select></div>
+            <div><label htmlFor="admin-user-target" className="label">目标分</label><input id="admin-user-target" inputMode="decimal" className="input" value={userForm.targetScore ?? ''} onChange={(e) => setUserForm({ ...userForm, targetScore: e.target.value })} /></div>
+            <div><label htmlFor="admin-user-role" className="label">角色</label><select id="admin-user-role" className="input" value={userForm.role || 'user'} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}><option value="user">普通用户</option><option value="admin">管理员</option></select></div>
           </div>
-          <div className="flex justify-end gap-2 mt-5"><button onClick={() => setUserModal(null)} className="btn-ghost">取消</button><button onClick={saveUser} className="btn-primary">保存</button></div>
+          <div className="flex justify-end gap-2 mt-5"><button onClick={() => setUserModal(null)} className="btn-ghost">取消</button><button disabled={userSaving} onClick={saveUser} className="btn-primary">{userSaving ? '保存中…' : '保存'}</button></div>
         </Modal>
       )}
       {userDetail && (
@@ -464,11 +489,11 @@ export default function Admin() {
       {editSite && (
         <Modal title={editSite.id ? '编辑官网内容' : '新增官网内容'} onClose={() => setEditSite(null)}>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">类型</label><select className="input" value={siteForm.slot} onChange={(e) => setSiteForm({ ...siteForm, slot: e.target.value })}><option value="announcement">公告</option><option value="entry">学习入口</option><option value="banner">横幅</option></select></div>
-            <div><label className="label">排序</label><input type="number" className="input" value={siteForm.sort} onChange={(e) => setSiteForm({ ...siteForm, sort: Number(e.target.value) })} /></div>
-            <div className="col-span-2"><label className="label">标题</label><input className="input" value={siteForm.title} onChange={(e) => setSiteForm({ ...siteForm, title: e.target.value })} /></div>
-            <div className="col-span-2"><label className="label">内容</label><textarea className="input resize-none" rows={2} value={siteForm.content} onChange={(e) => setSiteForm({ ...siteForm, content: e.target.value })} /></div>
-            <div className="col-span-2"><label className="label">链接</label><input className="input" value={siteForm.link} onChange={(e) => setSiteForm({ ...siteForm, link: e.target.value })} placeholder="/login 或 /word-sentence" /></div>
+            <div><label htmlFor="admin-site-slot" className="label">类型</label><select id="admin-site-slot" className="input" value={siteForm.slot} onChange={(e) => setSiteForm({ ...siteForm, slot: e.target.value })}><option value="announcement">公告</option><option value="entry">学习入口</option><option value="banner">横幅</option></select></div>
+            <div><label htmlFor="admin-site-sort" className="label">排序</label><input id="admin-site-sort" type="number" step="1" className="input" value={siteForm.sort} onChange={(e) => setSiteForm({ ...siteForm, sort: Number(e.target.value) })} /></div>
+            <div className="col-span-2"><label htmlFor="admin-site-title" className="label">标题</label><input id="admin-site-title" className="input" value={siteForm.title} onChange={(e) => setSiteForm({ ...siteForm, title: e.target.value })} /></div>
+            <div className="col-span-2"><label htmlFor="admin-site-content" className="label">内容</label><textarea id="admin-site-content" className="input resize-none" rows={2} value={siteForm.content} onChange={(e) => setSiteForm({ ...siteForm, content: e.target.value })} /></div>
+            <div className="col-span-2"><label htmlFor="admin-site-link" className="label">链接</label><input id="admin-site-link" className="input" value={siteForm.link} onChange={(e) => setSiteForm({ ...siteForm, link: e.target.value })} placeholder="/login 或 /word-sentence" /></div>
             <div className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={!!siteForm.active} onChange={(e) => setSiteForm({ ...siteForm, active: e.target.checked ? 1 : 0 })} id="act" /><label htmlFor="act" className="text-sm text-slate-600">启用</label></div>
           </div>
           <div className="flex justify-end gap-2 mt-5"><button onClick={() => setEditSite(null)} className="btn-ghost">取消</button><button onClick={saveSite} className="btn-primary">保存</button></div>

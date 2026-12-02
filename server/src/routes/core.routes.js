@@ -2,17 +2,35 @@ import express from 'express'
 import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
-import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, gradeEtoC, grammarCheck, hasKey } from '../ai.js'
+import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, normalizePlan, gradeEtoC, grammarCheck, hasKey } from '../ai.js'
 import { coachReply, dictLookup, kbSearch } from '../agent.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
 import { antiSpam } from '../abuse.js'
 import * as EX from '../exam.js'
+import { validatePagination, validateProfileFields, positiveDays } from '../validation.js'
+import { lockFeatureResources } from '../record-locks.js'
 
 const router = express.Router()
-router.use(requireAuth)
+router.use(requireAuth, validatePagination)
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
+
+// Generate externally without holding the shared PG connection in a transaction.
+// Only a completed generation is charged, and debit + history + rewards commit
+// together. If a concurrent request spent the balance, reject without a debit.
+async function runFeature(req, res, feature, generate, save, resources) {
+  const reject = (gate) => res.status(403).json({ error: gate.reason, code: gate.code, costPoints: gate.costPoints, balance: gate.balance })
+  const ready = db.transaction(() => {
+    lockFeatureResources(req.user.id, resources?.wordId)
+    return FEAT.checkFeature(req.user.id, feature)
+  })
+  if (!ready.ok) return reject(ready)
+  const result = await generate()
+  const saved = FEAT.commitFeature(req.user.id, feature, () => save(result), resources)
+  if (!saved.gate.ok) return reject(saved.gate)
+  res.json({ ...saved.payload, charged: saved.gate.charged, costPoints: saved.gate.costPoints, balance: saved.balance, usage: FEAT.featureStatus(req.user.id, feature) })
+}
 
 // ---------- 通用 ----------
 function bumpDaily(userId, field, amount = 1, minutes = 0) {
@@ -27,6 +45,8 @@ function bumpDaily(userId, field, amount = 1, minutes = 0) {
 
 // ---------- 用户 / 目标 ----------
 router.put('/user/profile', (req, res) => {
+  const error = validateProfileFields(req.body)
+  if (error) return res.status(400).json({ error })
   const { nickname, examGoal, targetScore, examDate, accent } = req.body || {}
   db.prepare(`UPDATE users SET
       nickname = COALESCE(?, nickname),
@@ -42,6 +62,8 @@ router.put('/user/profile', (req, res) => {
 })
 
 router.post('/user/onboarding', (req, res) => {
+  const error = validateProfileFields(req.body, { partial: false })
+  if (error) return res.status(400).json({ error })
   const { examGoal, targetScore, examDate, accent } = req.body || {}
   db.prepare('UPDATE users SET exam_goal = ?, target_score = ?, exam_date = ?, accent = ?, onboarded = 1 WHERE id = ?')
     .run(examGoal || 'cet4', targetScore || '', examDate || '', accent || 'standard', req.user.id)
@@ -166,29 +188,31 @@ router.get('/practice/writing/prompts', (req, res) => {
 })
 
 router.post('/practice/writing/grade', wrap(async (req, res) => {
+  const { promptId, text, chinese = '' } = req.body || {}
+  if (typeof text !== 'string' || text.trim().length < 5) return res.status(400).json({ error: '请先写下你的译文/作文' })
+  if (typeof chinese !== 'string') return res.status(400).json({ error: '题目必须为文本' })
+  if (promptId != null && typeof promptId !== 'string') return res.status(400).json({ error: '题目ID不正确' })
+  const prompt = promptId ? db.prepare('SELECT * FROM writing_prompts WHERE id = ?').get(promptId) : null
+  if (promptId && !prompt) return res.status(404).json({ error: '写作题目不存在' })
   const ab = antiSpam(req.user.id, 'writing')
   if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
-  const gate = FEAT.consumeFeature(req.user.id, 'writing')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
-  const { promptId, text } = req.body || {}
-  if (!text || text.trim().length < 5) return res.status(400).json({ error: '请先写下你的译文/作文' })
-  const prompt = promptId ? db.prepare('SELECT * FROM writing_prompts WHERE id = ?').get(promptId) : null
-  const result = await gradeWriting({
-    chinese: prompt?.chinese || req.body?.chinese || '',
+  return runFeature(req, res, 'writing', () => gradeWriting({
+    chinese: prompt?.chinese || chinese,
     reference: prompt?.reference || '',
     userText: text,
     exam: prompt?.exam || req.user.exam_goal || 'cet4',
     level: prompt?.level || 'sentence',
-  })
+  }), (result) => {
   const labels = { sentences: result.sentences, dimensions: result.dimensions, strengths: result.strengths, improvements: result.improvements }
   db.prepare(`INSERT INTO writing_submissions (user_id, prompt_id, prompt_text, user_text, ai_raw, score, level, labels_json, source)
       VALUES (?,?,?,?,?,?,?,?,?)`)
-    .run(req.user.id, promptId || null, prompt?.chinese || '', text, JSON.stringify(result),
+    .run(req.user.id, promptId || null, prompt?.chinese || chinese, text, JSON.stringify(result),
       result.score ?? null, result.level || '', JSON.stringify(labels), result.source || 'rule')
   bumpDaily(req.user.id, 'writings', 1, 4)
   bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'writing', points: 15, maxTimesPerDay: 3, note: '写作批改' })
-  res.json({ result, prompt, charged: gate.charged, usage: gate.usage, balance: gate.balance })
+  return { result, prompt }
+  })
 }))
 
 router.get('/practice/writing/history', (req, res) => {
@@ -207,21 +231,23 @@ function safeJson(s) { try { return JSON.parse(s) } catch { return null } }
 
 // ---------- 词连句 ----------
 router.post('/practice/sentence', wrap(async (req, res) => {
-  const ab = antiSpam(req.user.id, 'sentence')
-  if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
-  const gate = FEAT.consumeFeature(req.user.id, 'sentence')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const { wordId, step = 'sentence', text } = req.body || {}
-  if (!text || !text.trim()) return res.status(400).json({ error: '请输入你的句子' })
+  if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: '请输入你的句子' })
+  if (!['phrase', 'sentence', 'paragraph'].includes(step)) return res.status(400).json({ error: '训练步骤不正确' })
+  if (typeof wordId !== 'string' || !wordId) return res.status(400).json({ error: '请选择目标词' })
   const w = db.prepare('SELECT * FROM words WHERE id = ?').get(wordId)
   if (!w) return res.status(404).json({ error: '词条不存在' })
-  const result = await gradeSentence({ word: w.word, step, text, meaning: w.meaning })
+  const ab = antiSpam(req.user.id, 'sentence')
+  if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
+  return runFeature(req, res, 'sentence', () => gradeSentence({ word: w.word, step, text, meaning: w.meaning }), (result) => {
   db.prepare(`INSERT INTO sentence_submissions (user_id, word_id, word, step, user_text, ai_raw, score, feedback_json, source)
       VALUES (?,?,?,?,?,?,?,?,?)`)
     .run(req.user.id, w.id, w.word, step, text, JSON.stringify(result), result.score ?? null, JSON.stringify(result), result.source || 'rule')
   bumpDaily(req.user.id, 'sentences', 1, 2)
+  bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'sentence', points: 10, maxPerDay: 30, note: '词连句训练' })
-  res.json({ result, word: mapWord(w), charged: gate.charged, usage: gate.usage, balance: gate.balance })
+  return { result, word: mapWord(w) }
+  }, { wordId: w.id })
 }))
 
 router.get('/practice/sentence/history', (req, res) => {
@@ -296,19 +322,18 @@ router.get('/stats/daily', (req, res) => {
 
 // ---------- AI-BFT ----------
 router.post('/coach/chat', wrap(async (req, res) => {
-  const gate = FEAT.consumeFeature(req.user.id, 'coach')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const messages = Array.isArray(req.body?.messages) ? req.body.messages : []
   const clean = messages.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
-  if (!clean.length) return res.status(400).json({ error: '消息不能为空' })
+    .slice(-10).map((m) => ({ role: m.role, content: m.content.trim().slice(0, 4000) })).filter(m => m.content)
   const lastUser = [...clean].reverse().find((m) => m.role === 'user')
-  if (lastUser) db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'user', lastUser.content)
+  if (!lastUser) return res.status(400).json({ error: '消息不能为空' })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
-  const { reply, source, tool } = await coachReply({ messages: clean, profile, userId: req.user.id })
+  return runFeature(req, res, 'coach', () => coachReply({ messages: clean, profile, userId: req.user.id }), ({ reply, source, tool }) => {
+  db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'user', lastUser.content)
   db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'assistant', reply)
   bumpDaily(req.user.id, 'ai_calls', 1)
-  res.json({ reply, source, tool: tool || null, aiEnabled: hasKey(), charged: gate.charged, usage: gate.usage })
+  return { reply, source, tool: tool || null, aiEnabled: hasKey() }
+  })
 }))
 
 // Agent 工具：词典 / 语法 / 知识库
@@ -351,34 +376,35 @@ router.get('/listening/list', (req, res) => {
 function cleanMsgs(messages) {
   return (Array.isArray(messages) ? messages : [])
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
+    .slice(-12).map((m) => ({ role: m.role, content: m.content.trim().slice(0, 4000) })).filter(m => m.content)
 }
 
 router.post('/practice/speaking/reply', wrap(async (req, res) => {
-  const gate = FEAT.consumeFeature(req.user.id, 'coach')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
-  if (!msgs.length) return res.status(400).json({ error: '消息不能为空' })
+  if (!msgs.some(m => m.role === 'user')) return res.status(400).json({ error: '消息不能为空，请先回答考官问题' })
+  if (!['ielts', 'toefl', 'interview', 'daily'].includes(scenario)) return res.status(400).json({ error: '口语场景不正确' })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
-  const { reply, source } = await speakingReply({ scenario, messages: msgs, profile })
+  return runFeature(req, res, 'coach', () => speakingReply({ scenario, messages: msgs, profile }), ({ reply, source }) => {
   bumpDaily(req.user.id, 'ai_calls', 1)
-  res.json({ reply, source, charged: gate.charged, usage: gate.usage })
+  return { reply, source }
+  })
 }))
 
 router.post('/practice/speaking/feedback', wrap(async (req, res) => {
-  const gate = FEAT.consumeFeature(req.user.id, 'speaking')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const scenario = req.body?.scenario || 'ielts'
   const msgs = cleanMsgs(req.body?.messages)
-  const feedback = await speakingFeedback({ scenario, messages: msgs })
+  if (!msgs.some(m => m.role === 'user')) return res.status(400).json({ error: '请先完成至少一次口语回答，再生成反馈' })
+  if (!['ielts', 'toefl', 'interview', 'daily'].includes(scenario)) return res.status(400).json({ error: '口语场景不正确' })
+  return runFeature(req, res, 'speaking', () => speakingFeedback({ scenario, messages: msgs }), (feedback) => {
   const labels = feedback
   db.prepare('INSERT INTO speaking_sessions (user_id, scenario, messages_json, feedback_json, source) VALUES (?,?,?,?,?)')
     .run(req.user.id, scenario, JSON.stringify(msgs), JSON.stringify(labels), feedback.source || 'rule')
   bumpDaily(req.user.id, 'sentences', 1, 2)
   bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'speaking', points: 10, maxPerDay: 20, note: '口语陪练' })
-  res.json({ feedback, charged: gate.charged, usage: gate.usage })
+  return { feedback }
+  })
 }))
 
 router.get('/practice/speaking/history', (req, res) => {
@@ -388,20 +414,21 @@ router.get('/practice/speaking/history', (req, res) => {
 
 // ---------- 学习规划 ----------
 router.post('/plan/generate', wrap(async (req, res) => {
-  const gate = FEAT.consumeFeature(req.user.id, 'plan')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, examDate: req.user.exam_date, accent: req.user.accent }
   const ov = db.prepare(`SELECT COALESCE(SUM(minutes),0) minutes, COALESCE(AVG(score),0) avgWriting FROM daily_stats d LEFT JOIN writing_submissions w ON 1=0 WHERE d.user_id=?`).get(req.user.id)
   const avgW = db.prepare('SELECT AVG(score) a FROM writing_submissions WHERE user_id=?').get(req.user.id).a || 0
   const learned = db.prepare("SELECT COUNT(*) c FROM user_word_progress WHERE user_id=? AND status!='new'").get(req.user.id).c
-  const plan = await generatePlan({ profile, stats: { minutes: ov.minutes, avgWriting: Math.round(avgW), learned } })
+  return runFeature(req, res, 'plan', () => generatePlan({ profile, stats: { minutes: ov.minutes, avgWriting: Math.round(avgW), learned } }), (plan) => {
   db.prepare('INSERT INTO user_plans (user_id, content_json, source) VALUES (?,?,?)').run(req.user.id, JSON.stringify(plan), plan.source || 'rule')
-  res.json({ plan, charged: gate.charged, usage: gate.usage })
+  bumpDaily(req.user.id, 'ai_calls', 1)
+  return { plan }
+  })
 }))
 
 router.get('/plan/current', (req, res) => {
   const row = db.prepare('SELECT * FROM user_plans WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
-  res.json({ plan: row ? safeJson(row.content_json) : null, createdAt: row?.created_at || null })
+  const plan = row ? normalizePlan(safeJson(row.content_json), { examGoal: req.user.exam_goal }) : null
+  res.json({ plan, createdAt: row?.created_at || null })
 })
 
 // ---------- 激励 / 积分 / 会员 ----------
@@ -427,17 +454,14 @@ router.get('/rewards/mall', (req, res) => {
 router.post('/rewards/redeem', (req, res) => {
   const item = RW.MALL.find((x) => x.id === req.body?.itemId)
   if (!item) return res.status(400).json({ error: '商品不存在' })
-  const spent = RW.spendPoints(req.user.id, item.cost, '兑换：' + item.name)
-  if (!spent) return res.status(400).json({ error: '积分不足', code: 'NO_POINTS' })
-  if (item.kind === 'bonus') RW.grantBonus(req.user.id, item.value)
-  else if (item.kind === 'member') RW.upgradeMembership(req.user.id, item.value)
-  else if (item.kind === 'avatar') RW.setAvatar(req.user.id, item.value)
-  db.prepare('INSERT INTO redeem_logs (user_id, item_id, cost) VALUES (?,?,?)').run(req.user.id, item.id, item.cost)
-  res.json({ ok: true, item, summary: RW.summary(req.user.id) })
+  const summary = RW.redeemItem(req.user.id, item)
+  if (!summary) return res.status(400).json({ error: '积分不足', code: 'NO_POINTS' })
+  res.json({ ok: true, item, summary })
 })
 
 router.post('/member/upgrade', (req, res) => {
-  const days = Number(req.body?.days) || 30
+  const days = positiveDays(req.body?.days)
+  if (days == null) return res.status(400).json({ error: '会员天数必须为1至3650的整数' })
   const member = RW.upgradeMembership(req.user.id, days)
   res.json({ ok: true, member, message: `已开通 ${days} 天会员（演示，未接入真实支付）` })
 })
@@ -452,7 +476,8 @@ router.get('/rewards/member-plans', (req, res) => {
   res.json({ plans: RW.MEMBER_PLANS, member: RW.getMembership(req.user.id) })
 })
 router.post('/rewards/membership', (req, res) => {
-  const days = Number(req.body?.days) || 30
+  const days = positiveDays(req.body?.days)
+  if (days == null || !RW.MEMBER_PLANS.some(p => p.days === days)) return res.status(400).json({ error: '请选择有效的会员套餐' })
   const r = RW.openMembershipWithPoints(req.user.id, days)
   if (!r) return res.status(400).json({ error: '积分不足', code: 'NO_POINTS' })
   res.json({ ok: true, ...r })
@@ -535,6 +560,11 @@ router.get('/mock/list', (req, res) => {
   res.json({ items })
 })
 
+router.get('/mock/attempts', (req, res) => {
+  const rows = db.prepare('SELECT * FROM mock_attempts WHERE user_id=? ORDER BY id DESC LIMIT 10').all(req.user.id)
+  res.json({ items: rows.map((r) => ({ id: r.id, paperId: r.paper_id, score: r.score, total: r.total, pct: r.total ? Math.round((r.score / r.total) * 100) : 0, band: r.band, createdAt: r.created_at })) })
+})
+
 router.get('/mock/:id', (req, res) => {
   const p = db.prepare('SELECT * FROM mock_papers WHERE id=?').get(req.params.id)
   if (!p) return res.status(404).json({ error: '试卷不存在' })
@@ -589,11 +619,6 @@ router.post('/mock/:id/submit', wrap(async (req, res) => {
   bumpDaily(req.user.id, 'sentences', 1, 2)
   res.json({ result: { score, total, pct, band: band.display, pass: band.pass, sections: sectionScore, weak, review, writing: writingFeedback }, predict: EX.predict(req.user.id, req.user) })
 }))
-
-router.get('/mock/attempts', (req, res) => {
-  const rows = db.prepare('SELECT * FROM mock_attempts WHERE user_id=? ORDER BY id DESC LIMIT 10').all(req.user.id)
-  res.json({ items: rows.map((r) => ({ id: r.id, paperId: r.paper_id, score: r.score, total: r.total, pct: r.total ? Math.round((r.score / r.total) * 100) : 0, band: r.band, createdAt: r.created_at })) })
-})
 
 // ================= 能力画像 / 分数预测 =================
 router.get('/predict', (req, res) => {
@@ -721,20 +746,17 @@ router.post('/plan/apply-recommend', (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : []
   const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   const row = db.prepare('SELECT * FROM user_plans WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id)
-  let plan = row ? safeJson(row.content_json) : null
-  if (!plan || !Array.isArray(plan.days) || !plan.days.length) {
-    plan = { weekGoal: '强化薄弱项，稳中提升', focus: ['个性化推荐'], days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((d) => ({ day: d, focus: '推荐强化', tasks: [] })), tips: ['按推荐逐项完成，并及时重测错题'] }
-  }
+  const plan = normalizePlan(row ? safeJson(row.content_json) : null, { examGoal: req.user.exam_goal })
   const todayName = WEEK[new Date().getDay()]
   let day = plan.days.find((d) => d.day === todayName) || plan.days[0]
   if (!day) { day = { day: '今日', focus: '推荐强化', tasks: [] }; plan.days.unshift(day) }
   if (!Array.isArray(day.tasks)) day.tasks = []
   let added = 0
   items.forEach((it) => {
-    if (!it || !it.name) return
+    if (!it || typeof it.name !== 'string' || !it.name.trim()) return
     const title = (it.type === 'grammar' ? '语法专项：' : it.type === 'vocab' ? '词汇强化：' : '') + it.name
     if (day.tasks.some((t) => t.title === title)) return
-    day.tasks.push({ title, type: PLAN_TASK_TYPE[it.type] || 'vocab', minutes: 15, to: it.to || '/plan' })
+    day.tasks.push({ title, type: PLAN_TASK_TYPE[it.type] || 'vocab', minutes: 15, to: typeof it.to === 'string' && it.to.startsWith('/') && !it.to.startsWith('//') ? it.to : '/plan' })
     added++
   })
   plan.appliedAt = new Date().toISOString()
@@ -771,21 +793,22 @@ router.get('/practice/etoc/prompts', (req, res) => {
   res.json({ items: rows })
 })
 router.post('/practice/etoc/grade', wrap(async (req, res) => {
+  const { promptId, text, source = '' } = req.body || {}
+  if (typeof text !== 'string' || text.trim().length < 3) return res.status(400).json({ error: '请先写下你的中文译文' })
+  if (typeof source !== 'string' || (promptId != null && typeof promptId !== 'string')) return res.status(400).json({ error: '翻译题目格式不正确' })
+  const p = promptId ? db.prepare('SELECT * FROM translation_prompts WHERE id=?').get(promptId) : null
+  if (promptId && !p) return res.status(404).json({ error: '翻译题目不存在' })
   const ab = antiSpam(req.user.id, 'writing')
   if (!ab.ok) return res.status(429).json({ error: ab.reason, code: ab.code })
-  const gate = FEAT.consumeFeature(req.user.id, 'writing')
-  if (!gate.ok) return res.status(403).json({ error: gate.reason, code: gate.code, usage: gate.usage, costPoints: gate.costPoints })
-  const { promptId, text } = req.body || {}
-  if (!text || text.trim().length < 3) return res.status(400).json({ error: '请先写下你的中文译文' })
-  const p = db.prepare('SELECT * FROM translation_prompts WHERE id=?').get(promptId)
   const exam = p?.exam || req.user.exam_goal || 'kaoyan'
-  const result = await gradeEtoC({ source: p?.source_text || req.body?.source || '', reference: p?.reference || '', userText: text, exam })
+  return runFeature(req, res, 'writing', () => gradeEtoC({ source: p?.source_text || source, reference: p?.reference || '', userText: text, exam }), (result) => {
   db.prepare(`INSERT INTO writing_submissions (user_id, prompt_id, prompt_text, user_text, ai_raw, score, level, labels_json, source)
-    VALUES (?,?,?,?,?,?,?,?,'etoc')`).run(req.user.id, promptId || null, p?.source_text || '', text, JSON.stringify(result), result.score ?? null, result.level || '', JSON.stringify({ sentences: result.sentences, comprehension: result.comprehension, expression: result.expression, improvements: result.improvements, band: result.band }))
+    VALUES (?,?,?,?,?,?,?,?,'etoc')`).run(req.user.id, promptId || null, p?.source_text || source, text, JSON.stringify(result), result.score ?? null, result.level || '', JSON.stringify({ sentences: result.sentences, comprehension: result.comprehension, expression: result.expression, improvements: result.improvements, band: result.band }))
   bumpDaily(req.user.id, 'writings', 1, 3)
   bumpDaily(req.user.id, 'ai_calls', 1)
   RW.addPoints(req.user.id, { action: 'writing', points: 15, maxTimesPerDay: 3, note: '英译汉批改' })
-  res.json({ result, prompt: p ? { id: p.id, level: p.level, source_text: p.source_text, reference: p.reference, hint: p.hint } : null, charged: gate.charged, usage: gate.usage })
+  return { result, prompt: p ? { id: p.id, level: p.level, source_text: p.source_text, reference: p.reference, hint: p.hint } : null }
+  })
 }))
 
 // ================= 个人语料库 =================
@@ -828,14 +851,26 @@ router.post('/community/posts', (req, res) => {
 })
 router.post('/community/posts/:id/like', (req, res) => {
   const pid = Number(req.params.id)
-  const exists = db.prepare('SELECT 1 x FROM post_likes WHERE post_id=? AND user_id=?').get(pid, req.user.id)
-  if (exists) { db.prepare('DELETE FROM post_likes WHERE post_id=? AND user_id=?').run(pid, req.user.id); db.prepare('UPDATE community_posts SET likes=GREATEST(likes-1,0) WHERE id=?').run(pid); return res.json({ liked: false }) }
-  db.prepare('INSERT INTO post_likes (post_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING').run(pid, req.user.id)
-  db.prepare('UPDATE community_posts SET likes=likes+1 WHERE id=?').run(pid)
-  res.json({ liked: true })
+  if (!Number.isSafeInteger(pid)) return res.status(404).json({ error: '帖子不存在' })
+  const result = db.transaction(() => {
+    const post = db.prepare('SELECT id FROM community_posts WHERE id=? AND COALESCE(hidden,0)=0 FOR UPDATE').get(pid)
+    if (!post) return null
+    const exists = db.prepare('SELECT 1 x FROM post_likes WHERE post_id=? AND user_id=?').get(pid, req.user.id)
+    if (exists) db.prepare('DELETE FROM post_likes WHERE post_id=? AND user_id=?').run(pid, req.user.id)
+    else db.prepare('INSERT INTO post_likes (post_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING').run(pid, req.user.id)
+    db.prepare('UPDATE community_posts SET likes=(SELECT COUNT(*) FROM post_likes WHERE post_id=?) WHERE id=?').run(pid, pid)
+    return { liked: !exists }
+  })
+  if (!result) return res.status(404).json({ error: '帖子不存在' })
+  res.json(result)
 })
 router.delete('/community/posts/:id', (req, res) => {
-  db.prepare('DELETE FROM community_posts WHERE id=? AND user_id=?').run(req.params.id, req.user.id)
+  db.transaction(() => {
+    const post = db.prepare('SELECT id FROM community_posts WHERE id=? AND user_id=? FOR UPDATE').get(req.params.id, req.user.id)
+    if (!post) return
+    db.prepare('DELETE FROM post_likes WHERE post_id=?').run(post.id)
+    db.prepare('DELETE FROM community_posts WHERE id=?').run(post.id)
+  })
   res.json({ ok: true })
 })
 router.get('/community/groups', (req, res) => {
@@ -844,6 +879,7 @@ router.get('/community/groups', (req, res) => {
 })
 router.post('/community/groups/:id/join', (req, res) => {
   const gid = req.params.id
+  if (!db.prepare('SELECT id FROM study_groups WHERE id=?').get(gid)) return res.status(404).json({ error: '学习小组不存在' })
   const ex = db.prepare('SELECT 1 x FROM group_members WHERE group_id=? AND user_id=?').get(gid, req.user.id)
   if (ex) { db.prepare('DELETE FROM group_members WHERE group_id=? AND user_id=?').run(gid, req.user.id); return res.json({ joined: false }) }
   db.prepare('INSERT INTO group_members (group_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING').run(gid, req.user.id)
@@ -878,6 +914,7 @@ router.get('/packs/:id', (req, res) => {
 })
 router.post('/packs/words/:wid/learn', (req, res) => {
   const wid = req.params.wid
+  if (!db.prepare('SELECT id FROM industry_words WHERE id=?').get(wid)) return res.status(404).json({ error: '词条不存在' })
   const ex = db.prepare('SELECT 1 x FROM pack_word_status WHERE user_id=? AND word_id=?').get(req.user.id, wid)
   if (ex) {
     db.prepare("UPDATE pack_word_status SET learned = 1 - learned, updated_at = to_char(now(),'YYYY-MM-DD HH24:MI:SS') WHERE user_id=? AND word_id=?").run(req.user.id, wid)

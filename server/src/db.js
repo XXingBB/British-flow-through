@@ -85,7 +85,32 @@ function exec(sql) {
   query(sql, [])
 }
 
-export const db = { prepare, exec }
+let transactionDepth = 0
+let savepointId = 0
+
+// The synchronous facade shares one PG connection. Never hold a transaction
+// across await: other HTTP handlers would otherwise join the same transaction.
+function transaction(fn) {
+  if (fn?.constructor?.name === 'AsyncFunction') throw new TypeError('Database transactions must be synchronous')
+  const outer = transactionDepth === 0
+  const savepoint = `bft_sp_${++savepointId}`
+  exec(outer ? 'BEGIN' : `SAVEPOINT ${savepoint}`)
+  transactionDepth++
+  try {
+    const result = fn()
+    if (result && typeof result.then === 'function') throw new TypeError('Database transactions must not return a Promise')
+    exec(outer ? 'COMMIT' : `RELEASE SAVEPOINT ${savepoint}`)
+    return result
+  } catch (error) {
+    exec(outer ? 'ROLLBACK' : `ROLLBACK TO SAVEPOINT ${savepoint}`)
+    if (!outer) exec(`RELEASE SAVEPOINT ${savepoint}`)
+    throw error
+  } finally {
+    transactionDepth--
+  }
+}
+
+export const db = { prepare, exec, transaction }
 
 const DEF = "to_char(now(),'YYYY-MM-DD HH24:MI:SS')"
 

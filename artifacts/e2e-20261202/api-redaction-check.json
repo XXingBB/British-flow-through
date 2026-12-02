@@ -1,0 +1,10 @@
+{
+  "runId": "mx5j1hc0",
+  "checkedAt": "2026-12-02T03:01:13.970Z",
+  "status": "passed",
+  "checks": [
+    "secret-like keys contain redacted placeholder",
+    "no JWT-shaped token value",
+    "report omits cookie headers and database credentials"
+  ]
+}

@@ -156,13 +156,24 @@ const LISTENING = [
   ['ky-l4', 'kaoyan', '健康', 'The study suggests that regular exercise can significantly improve mental health.', '研究表明规律运动能显著改善心理健康。'],
   ['ky-l5', 'kaoyan', '环保', 'Consumers are increasingly aware of the environmental cost of their choices.', '消费者越来越意识到自身选择的环保代价。'],
   ['ky-l6', 'kaoyan', '社会', 'It is essential to strike a balance between economic growth and environmental protection.', '在经济增长与环境保护之间取得平衡至关重要。'],
+  ['tf-l1', 'toefl', '校园通知', 'The campus library will extend its opening hours during the final examination period.', '期末考试期间，校园图书馆将延长开放时间。'],
+  ['tf-l2', 'toefl', '课堂讨论', 'Students are encouraged to compare different explanations before drawing a conclusion.', '学生应在得出结论之前比较不同的解释。'],
+  ['tf-l3', 'toefl', '生物讲座', 'Some desert plants store water in their stems to survive long periods without rain.', '一些沙漠植物在茎中储水，以度过长期无雨的时期。'],
+  ['tf-l4', 'toefl', '学习安排', 'You can discuss your research proposal with the professor during office hours.', '你可以在答疑时间和教授讨论研究计划。'],
+  ['tf-l5', 'toefl', '环境科学', 'Wetlands provide shelter for wildlife and help remove pollutants from water.', '湿地为野生动物提供栖息地，并帮助清除水中的污染物。'],
+  ['tf-l6', 'toefl', '历史讲座', 'New evidence can change the way historians understand a familiar event.', '新的证据可以改变历史学家对熟悉事件的理解。'],
+  ['ie-l1', 'ielts', '日常预约', 'I would like to book a single room for three nights, starting next Friday.', '我想从下周五开始预订三晚单人间。'],
+  ['ie-l2', 'ielts', '交通出行', 'The train to the city centre leaves from platform four every twenty minutes.', '开往市中心的列车每二十分钟从四号站台发车。'],
+  ['ie-l3', 'ielts', '校园导览', 'The student support centre is opposite the main entrance to the science building.', '学生支持中心位于科学楼正门对面。'],
+  ['ie-l4', 'ielts', '课程讨论', 'Our group decided to collect survey data before preparing the final presentation.', '我们小组决定在准备最终展示之前收集问卷数据。'],
+  ['ie-l5', 'ielts', '社会讲座', 'Access to public green spaces can improve physical health and strengthen community connections.', '公共绿地的可及性可以改善身体健康并加强社区联系。'],
+  ['ie-l6', 'ielts', '城市规划', 'A reliable transport network makes it easier for residents to reach schools and workplaces.', '可靠的交通网络使居民更容易到达学校和工作场所。'],
 ]
 
 export function seedListening() {
   initDb()
-  const n = db.prepare('SELECT COUNT(*) c FROM listening_items').get().c
-  if (n > 0) return { skipped: true, count: n }
-  const stmt = db.prepare('INSERT INTO listening_items (id, exam, title, en, zh, ord) VALUES (?,?,?,?,?,?)')
+  // Add missing built-ins in existing installations as well as fresh databases.
+  const stmt = db.prepare('INSERT INTO listening_items (id, exam, title, en, zh, ord) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
   LISTENING.forEach((r, i) => stmt.run(r[0], r[1], r[2], r[3], r[4], i))
   return { count: LISTENING.length }
 }

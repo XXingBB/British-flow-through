@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, Word, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
@@ -24,8 +24,11 @@ export default function Vocab() {
   const [session, setSession] = useState({ done: 0, again: 0, good: 0 })
   const [meta, setMeta] = useState<any>(null)
   const [metaLoading, setMetaLoading] = useState(false)
+  const loadVersion = useRef(0)
+  const ratingLock = useRef(false)
 
   const load = useCallback(async (ex: string) => {
+    const version = ++loadVersion.current
     setLoading(true); setIdx(0); setFlipped(false); setSession({ done: 0, again: 0, good: 0 }); setMeta(null)
     try {
       const d = await api.get(`/vocab/due?exam=${ex}&limit=20`)
@@ -37,8 +40,8 @@ export default function Vocab() {
           if (dd?.word) { const w: any = { id: dd.word.id, word: dd.word.word, phonetic: dd.word.phonetic, pos: dd.word.pos, meaning: dd.word.meaning, tags: dd.word.tags, freq: dd.word.freq }; list = [w, ...list.filter((x: any) => x.id !== w.id)] }
         } catch {}
       }
-      setItems(list)
-    } catch (e: any) { toast(e.message, 'err') } finally { setLoading(false) }
+      if (version === loadVersion.current) setItems(list)
+    } catch (e: any) { if (version === loadVersion.current) toast(e.message, 'err') } finally { if (version === loadVersion.current) setLoading(false) }
   }, [])
 
   useEffect(() => { load(exam) }, [exam, load])
@@ -46,20 +49,25 @@ export default function Vocab() {
   const cur = items[idx]
 
   async function rate(r: number) {
-    if (!cur || rating) return
+    if (!cur || ratingLock.current) return
+    ratingLock.current = true
+    const version = loadVersion.current
     setRating(true)
     try {
       await api.post(`/vocab/${cur.id}/review`, { rating: r })
+      if (version !== loadVersion.current) return
       setSession((s) => ({ done: s.done + 1, again: s.again + (r === 0 ? 1 : 0), good: s.good + (r >= 2 ? 1 : 0) }))
       setFlipped(false)
-      setTimeout(() => setIdx((i) => i + 1), 120)
-    } catch (e: any) { toast(e.message, 'err') } finally { setRating(false) }
+      setMeta(null)
+      setIdx((i) => i + 1)
+    } catch (e: any) { toast(e.message, 'err') } finally { ratingLock.current = false; setRating(false) }
   }
 
   async function openMeta() {
-    if (!cur) return
+    if (!cur || metaLoading) return
+    const version = loadVersion.current
     setMetaLoading(true)
-    try { setMeta(await api.get('/words/' + cur.id)) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
+    try { const d = await api.get('/words/' + cur.id); if (version === loadVersion.current) setMeta(d) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
   }
 
   function speakWord(e: any) {
@@ -67,7 +75,9 @@ export default function Vocab() {
     if (!('speechSynthesis' in window)) return toast('当前浏览器不支持发音', 'err')
     const u = new SpeechSynthesisUtterance(cur.word)
     const voices = window.speechSynthesis.getVoices()
-    const v = voices.find((x) => x.lang === 'en-GB') || voices.find((x) => x.lang.startsWith('en'))
+    const lang = user?.accent === 'american' ? 'en-US' : user?.accent === 'british' ? 'en-GB' : 'en'
+    u.lang = lang
+    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith('en'))
     if (v) u.voice = v
     u.rate = 0.95
     window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
@@ -83,13 +93,13 @@ export default function Vocab() {
           <h1 className="text-2xl font-extrabold text-slate-900">词汇学习</h1>
           <p className="muted mt-0.5">基于 SM-2 间隔重复，语境化记忆</p>
         </div>
-        <button onClick={() => load(exam)} className="btn-ghost !py-2"><Icon name="arrow" className="w-4 h-4 rotate-180" />换一批</button>
+        <button onClick={() => load(exam)} disabled={rating} className="btn-ghost !py-2 shrink-0"><Icon name="arrow" className="w-4 h-4 rotate-180" />换一批</button>
       </div>
 
       {/* 考试切换 */}
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar pb-1">
         {EXAMS.map((e) => (
-          <button key={e} onClick={() => setExam(e)}
+          <button key={e} onClick={() => setExam(e)} disabled={rating}
             className={`chip whitespace-nowrap !px-3.5 !py-2 !text-[13px] border ${exam === e ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}`}>
             {EXAM_LABEL[e]}
           </button>
@@ -165,6 +175,11 @@ export default function Vocab() {
               {meta.meta.family?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">词族</div><div className="flex flex-wrap gap-1.5">{meta.meta.family.map((f: string, i: number) => <span key={i} className="chip bg-slate-100 text-slate-600">{f}</span>)}</div></div>}
               {meta.meta.collocations?.length > 0 && <div className="mb-2"><div className="text-xs text-slate-400 mb-1">搭配</div><div className="flex flex-wrap gap-1.5">{meta.meta.collocations.map((c: string, i: number) => <span key={i} className="chip bg-brand-50 text-brand-600">{c}</span>)}</div></div>}
               {meta.meta.tip && <div className="text-xs text-amber-600 bg-amber-50 rounded-lg p-2 mt-1">{meta.meta.tip}</div>}
+            </div>
+          )}
+          {meta && !meta.meta && meta.word?.id === cur.id && (
+            <div role="status" className="card p-5 mt-4 text-sm text-slate-500">
+              暂无词典扩展数据。可先参考词卡释义，稍后再查看例句、词族和搭配。
             </div>
           )}
 

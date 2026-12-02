@@ -20,16 +20,18 @@ export function issueRefresh(userId) {
 }
 
 export function rotateRefresh(raw) {
-  if (!raw) return null
-  const row = db.prepare('SELECT * FROM refresh_tokens WHERE token_hash = ? AND revoked = 0').get(sha256(raw))
-  if (!row || row.expires_at < Date.now()) return null
-  db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE id = ?').run(row.id)
-  const newRaw = issueRefresh(row.user_id)
-  return { userId: row.user_id, raw: newRaw }
+  if (typeof raw !== 'string' || !raw) return null
+  return db.transaction(() => {
+    const row = db.prepare('SELECT * FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 FOR UPDATE').get(sha256(raw))
+    if (!row || row.expires_at < Date.now()) return null
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE id = ?').run(row.id)
+    const newRaw = issueRefresh(row.user_id)
+    return { userId: row.user_id, raw: newRaw }
+  })
 }
 
 export function revokeRefresh(raw) {
-  if (!raw) return
+  if (typeof raw !== 'string' || !raw) return
   db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ?').run(sha256(raw))
 }
 

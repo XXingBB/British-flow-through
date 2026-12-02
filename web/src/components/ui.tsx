@@ -32,24 +32,27 @@ export function Icon({ name, className = 'w-5 h-5' }: { name: string; className?
     lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><P d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
     ear: <><P d="M6 8a6 6 0 1 1 12 0c0 3-2 4-2 6a4 4 0 0 1-8 0" /><P d="M9 8a3 3 0 0 1 6 0" /></>,
   }
-  return <svg {...common}>{icons[name] || icons.sparkles}</svg>
+  return <svg {...common} aria-hidden="true" focusable="false">{icons[name] || icons.sparkles}</svg>
 }
 
 export function BrandMark({ size = 36, className = '' }: { size?: number; className?: string }) {
+  const markId = React.useId().replace(/:/g, '')
+  const blueId = `bft-blue-${markId}`
+  const greenId = `bft-green-${markId}`
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" className={className} role="img" aria-label="British Flow Through">
       <defs>
-        <linearGradient id="bftGradUI" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={blueId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#5c85fb" />
           <stop offset="1" stopColor="#1a31b8" />
         </linearGradient>
-        <linearGradient id="bftGreenUI" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={greenId} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#6ee7b7" />
           <stop offset="1" stopColor="#10b981" />
         </linearGradient>
       </defs>
-      <rect width="512" height="512" rx="116" fill="url(#bftGradUI)" />
-      <path d="M104 120 C 200 54 320 54 408 118" fill="none" stroke="url(#bftGreenUI)" strokeWidth="30" strokeLinecap="round" />
+      <rect width="512" height="512" rx="116" fill={`url(#${blueId})`} />
+      <path d="M104 120 C 200 54 320 54 408 118" fill="none" stroke={`url(#${greenId})`} strokeWidth="30" strokeLinecap="round" />
       <rect x="170" y="150" width="56" height="272" rx="28" fill="#ffffff" />
       <path d="M226 150 H292 A66 66 0 0 1 292 282 H226 Z" fill="#ffffff" />
       <path d="M226 282 H304 A70 70 0 0 1 304 422 H226 Z" fill="#ffffff" />
@@ -69,12 +72,13 @@ export function Spinner({ className = 'w-5 h-5' }: { className?: string }) {
 }
 
 export function ProgressRing({ value, size = 132, stroke = 12, label, sub, tone = 'brand' }: { value: number; size?: number; stroke?: number; label?: string; sub?: string; tone?: 'brand' | 'green' }) {
+  const ringId = React.useId().replace(/:/g, '')
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const v = Math.max(0, Math.min(100, value))
   const off = c - (v / 100) * c
   const green = tone === 'green'
-  const gradId = green ? 'prgGreen' : 'prg'
+  const gradId = `prg-${ringId}`
   const innerR = r - stroke / 2 - 1
   return (
     <div className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
@@ -125,7 +129,7 @@ export function Radar({ data, size = 260 }: { data: Record<string, number>; size
   const poly = (ratio: number) => RADAR_AXES.map((_, i) => pt(i, ratio).join(',')).join(' ')
   const valuePoints = RADAR_AXES.map((a, i) => pt(i, Math.max(0.06, Math.min(1, (data[a.key] || 0) / 100))).join(',')).join(' ')
   return (
-    <svg width={size} height={size} className="mx-auto">
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="mx-auto max-w-full h-auto" role="img" aria-label={RADAR_AXES.map(a => `${a.label} ${data[a.key] || 0}`).join('，')}>
       {rings.map((r, i) => <polygon key={i} points={poly(r)} fill="none" stroke="#e6ebfb" strokeWidth="1" />)}
       {RADAR_AXES.map((_, i) => {
         const [x, y] = pt(i, 1)
@@ -146,11 +150,11 @@ export function StatCard({ icon, label, value, unit, tone = 'brand' }: { icon: s
     green: 'bg-emerald-50 text-emerald-600', violet: 'bg-violet-50 text-violet-600',
   }
   return (
-    <div className="card p-4 flex items-center gap-3">
-      <div className={`w-11 h-11 rounded-xl grid place-items-center ${tones[tone] || tones.brand}`}><Icon name={icon} /></div>
+    <div className="card min-w-0 p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
+      <div className={`w-8 h-8 sm:w-11 sm:h-11 shrink-0 rounded-xl grid place-items-center ${tones[tone] || tones.brand}`}><Icon name={icon} /></div>
       <div className="min-w-0">
         <div className="text-xs text-slate-400">{label}</div>
-        <div className="text-xl font-extrabold text-slate-900 leading-tight">{value}{unit && <span className="text-sm font-semibold text-slate-400 ml-0.5">{unit}</span>}</div>
+        <div className="text-lg sm:text-xl break-words font-extrabold text-slate-900 leading-tight">{value}{unit && <span className="text-sm font-semibold text-slate-400 ml-0.5">{unit}</span>}</div>
       </div>
     </div>
   )

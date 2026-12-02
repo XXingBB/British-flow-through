@@ -56,8 +56,20 @@ function AdminGuard({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
-  const { user, loading } = useAuth()
+  const { user, loading, authError, refresh, logout } = useAuth()
   if (loading) return <Splash />
+  if (!user && authError) return (
+    <div className="min-h-screen grid place-items-center p-5">
+      <div className="card p-6 max-w-md" role="alert">
+        <h1 className="text-xl font-bold text-slate-900">暂时无法连接学习平台</h1>
+        <p className="text-sm text-slate-600 my-4">{authError}。你的登录凭据仍保留，请联网后重试。</p>
+        <div className="flex gap-2">
+          <button className="btn-primary" onClick={() => void refresh()}>重试连接</button>
+          <button className="btn-ghost" onClick={() => void logout()}>返回登录</button>
+        </div>
+      </div>
+    </div>
+  )
 
   return (
     <Routes>
