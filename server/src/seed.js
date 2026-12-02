@@ -223,8 +223,7 @@ export function ensureSeed() {
   const grp = seedGroups()
   const pk = seedPacks()
   const ds = seedDatasets()
-  const mc = seedMobileCatalog()
-  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp, packs: pk, datasets: ds, mobileCatalog: mc }
+  return { words: w, prompts: p, listening: l, admin: a, site: s, mock: m, grammar: g, e2c: e2c, wordMeta: wm, kb: kb, groups: grp, packs: pk, datasets: ds }
 }
 
 const E2C_PROMPTS = [
@@ -465,13 +464,4 @@ export function seedDatasets() {
   const c = Number(db.prepare("SELECT COUNT(*) c FROM words WHERE dataset_id='ds-system'").get().c)
   db.prepare("UPDATE word_datasets SET word_count=? WHERE id='ds-system'").run(c)
   return { system: c }
-}
-
-export function seedMobileCatalog() {
-  initDb()
-  db.prepare('INSERT INTO mobile_catalog_state (singleton, epoch) VALUES (TRUE, 1) ON CONFLICT (singleton) DO NOTHING').run()
-  db.prepare('INSERT INTO mobile_catalog_word_ids (word_id) SELECT id FROM words ON CONFLICT (word_id) DO NOTHING').run()
-  const epoch = Number(db.prepare('SELECT epoch FROM mobile_catalog_state WHERE singleton=TRUE').get().epoch)
-  const ids = Number(db.prepare('SELECT COUNT(*) c FROM mobile_catalog_word_ids').get().c)
-  return { epoch, ids }
 }

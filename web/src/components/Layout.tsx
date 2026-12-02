@@ -92,7 +92,7 @@ export default function Layout() {
   return (
     <div className="min-h-full bg-gradient-to-b from-slate-50 to-brand-50/30">
       {/* 桌面侧边栏 */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-64 flex-col bg-white border-r border-slate-100 z-30">
+      <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col bg-white border-r border-slate-100 z-30">
         <div className="px-5 h-16 flex items-center justify-between"><Logo /><NotificationBell /></div>
         <nav className="px-3 mt-2 space-y-1 flex-1 overflow-y-auto">
           {NAV.map((n) => (
@@ -115,7 +115,7 @@ export default function Layout() {
       </aside>
 
       {/* 移动端顶部栏 */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-100 safe-top">
+      <header className="md:hidden sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-100 safe-top">
         <div className="h-14 px-4 flex items-center justify-between">
           <Logo compact />
           <div className="flex items-center gap-2">
@@ -127,8 +127,8 @@ export default function Layout() {
       </header>
 
       {/* 主内容 */}
-      <main className="lg:pl-64 min-w-0">
-        <div className="max-w-6xl mx-auto px-4 lg:px-8 py-5 lg:py-8 pb-24 lg:pb-10 w-full min-w-0">
+      <main className="md:pl-64 min-w-0">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-24 md:pb-10 w-full min-w-0">
           {(offline || authError) && (
             <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm p-3 mb-4 flex items-center flex-wrap gap-2">
               <span className="flex-1 min-w-0">{offline ? '当前离线，已保留登录状态。学习数据和提交功能需联网后使用。' : authError}</span>
@@ -146,12 +146,12 @@ export default function Layout() {
       </main>
 
       {/* 移动端底部导航 */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-100 safe-bottom">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-100 safe-bottom">
         <div className="grid grid-cols-5">
           {MOBILE_NAV.map((n) => {
             const active = n.to === '/home' ? loc.pathname === '/home' : loc.pathname.startsWith(n.to)
             return (
-              <NavLink key={n.to} to={n.to} className={`flex flex-col items-center justify-center gap-0.5 min-h-[52px] pt-1.5 pb-1 ${active ? 'text-brand-600' : 'text-slate-400'}`}>
+              <NavLink key={n.to} to={n.to} className={`flex flex-col items-center gap-0.5 py-2 ${active ? 'text-brand-600' : 'text-slate-400'}`}>
                 <Icon name={n.icon} className="w-[22px] h-[22px]" />
                 <span className="text-[10.5px] font-medium">{n.label}</span>
               </NavLink>

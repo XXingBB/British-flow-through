@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast } from '../components/ui'
-import { getReminder, enableReminder, disableReminder } from '../platform/notifications'
 
 const EXAMS = ['cet4', 'cet6', 'kaoyan', 'toefl', 'ielts']
 const ACCENTS = [
@@ -20,8 +19,6 @@ export default function Settings() {
   const [accent, setAccent] = useState(user?.accent || 'standard')
   const [busy, setBusy] = useState(false)
   const [sys, setSys] = useState<any>(null)
-  const [rem, setRem] = useState<any>(getReminder())
-  const [remBusy, setRemBusy] = useState(false)
 
   useEffect(() => { api.get('/system/status').then(setSys).catch(() => {}) }, [])
 
@@ -32,20 +29,6 @@ export default function Settings() {
       setUser(d.user)
       toast('已保存')
     } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
-  }
-
-  async function saveReminder() {
-    setRemBusy(true)
-    try {
-      if (rem.enabled) {
-        const r = await enableReminder(Number(rem.hour), Number(rem.minute))
-        if (!r.ok) toast(r.reason === 'permission' ? '未获得通知权限' : '当前环境不支持本地提醒', 'err')
-        else toast(r.webFallback ? '已保存偏好（网页不能后台定时，安装 App 后生效）' : '每日提醒已开启')
-      } else {
-        await disableReminder(); toast('已关闭提醒')
-      }
-      setRem(getReminder())
-    } finally { setRemBusy(false) }
   }
 
   return (
@@ -102,30 +85,6 @@ export default function Settings() {
           </div>
         </fieldset>
         <button onClick={save} disabled={busy} className="btn-primary">{busy ? <Spinner className="w-4 h-4" /> : '保存设置'}</button>
-      </div>
-
-      {/* 全部功能 */}
-      <div className="card p-5">
-        <div className="section-title mb-3">全部功能</div>
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {[['/assessment', '能力测评'], ['/mock', '模考'], ['/grammar', '语法图谱'], ['/wrong', '错题本'], ['/translation', '英译汉'], ['/corpus', '语料库'], ['/community', '社区'], ['/packs', '行业词包'], ['/offline-vocab', '离线背词'], ['/word-sentence', '词连句'], ['/listening', '听力'], ['/speaking', '口语'], ['/plan', '学习规划'], ['/rewards', '积分中心'], ['/stats', '数据']].map(([to, label]) => (
-            <button key={to} onClick={() => nav(to)} className="rounded-xl bg-slate-50 hover:bg-slate-100 p-3 text-xs font-medium text-slate-600 min-h-[44px]">{label}</button>
-          ))}
-        </div>
-      </div>
-
-      {/* 每日提醒 */}
-      <div className="card p-5">
-        <div className="section-title mb-1">每日学习提醒（App）</div>
-        <p className="text-xs text-slate-400 mb-3">默认关闭，由你主动开启；授权后每天按设备本地时间提醒。网页版仅保存偏好，安装 App 后生效。</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={!!rem.enabled} onChange={(e) => setRem({ ...rem, enabled: e.target.checked })} /> 启用
-          </label>
-          <input type="time" className="input !w-32 !py-2" value={`${String(rem.hour).padStart(2, '0')}:${String(rem.minute).padStart(2, '0')}`} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); setRem({ ...rem, hour: h, minute: m }) }} />
-          <button onClick={saveReminder} disabled={remBusy} className="btn-soft !py-2">{remBusy ? <Spinner className="w-4 h-4" /> : '保存提醒设置'}</button>
-          {rem.enabled && <span className="chip bg-emerald-50 text-emerald-600">已开启 {String(rem.hour).padStart(2, '0')}:{String(rem.minute).padStart(2, '0')}</span>}
-        </div>
       </div>
 
       {/* 系统状态 */}

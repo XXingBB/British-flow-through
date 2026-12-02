@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, EXAM_LABEL } from '../api'
-import { speak as ttsSpeak } from '../platform/tts'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast } from '../components/ui'
 
@@ -53,9 +52,19 @@ export default function Listening() {
     setPlaying(false); setRecog(false)
   }
 
-  async function speak(text: string) {
-    setPlaying(true)
-    try { await ttsSpeak({ text, locale: lang, rate }) } catch { toast('当前设备不支持发音', 'err') } finally { setPlaying(false) }
+  function speak(text: string) {
+    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持语音播放', 'err')
+    window.speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = lang
+    u.rate = rate
+    const voices = window.speechSynthesis.getVoices()
+    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith(lang.slice(0, 2)))
+    if (v) u.voice = v
+    u.onstart = () => setPlaying(true)
+    u.onend = () => setPlaying(false)
+    u.onerror = () => setPlaying(false)
+    window.speechSynthesis.speak(u)
   }
 
   function startRecog() {

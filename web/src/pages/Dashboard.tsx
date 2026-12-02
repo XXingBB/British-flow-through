@@ -49,7 +49,6 @@ export default function Dashboard() {
     { icon: 'layers', title: '语料库', desc: '我的输出沉淀', to: '/corpus', tone: 'bg-slate-100 text-slate-600' },
     { icon: 'users', title: '社区', desc: '打卡排行·小组', to: '/community', tone: 'bg-teal-50 text-teal-600' },
     { icon: 'layers', title: '行业词包', desc: '商务/IT/医学…', to: '/packs', tone: 'bg-cyan-50 text-cyan-600' },
-    { icon: 'book', title: '离线背词', desc: '下载词包·离线学', to: '/offline-vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },

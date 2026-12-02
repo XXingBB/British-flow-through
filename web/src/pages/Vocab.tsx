@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, Word, EXAM_LABEL } from '../api'
-import { speak as ttsSpeak } from '../platform/tts'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast, Empty } from '../components/ui'
 
@@ -71,9 +70,17 @@ export default function Vocab() {
     try { const d = await api.get('/words/' + cur.id); if (version === loadVersion.current) setMeta(d) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
   }
 
-  async function speakWord(e: any) {
+  function speakWord(e: any) {
     e.stopPropagation()
-    try { await ttsSpeak({ text: cur.word, locale: 'en-GB', rate: 0.95 }) } catch { toast('当前设备不支持发音', 'err') }
+    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持发音', 'err')
+    const u = new SpeechSynthesisUtterance(cur.word)
+    const voices = window.speechSynthesis.getVoices()
+    const lang = user?.accent === 'american' ? 'en-US' : user?.accent === 'british' ? 'en-GB' : 'en'
+    u.lang = lang
+    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith('en'))
+    if (v) u.voice = v
+    u.rate = 0.95
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
   }
 
   const finished = !loading && items.length > 0 && idx >= items.length

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner, toast } from '../components/ui'
-import { isNative, webOrigin } from '../platform/runtime'
 import Dialog from '../components/Dialog'
 
 const ESTIMATE = [
@@ -101,8 +100,7 @@ export default function Rewards() {
 
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
   if (!sum) return <div role="alert" className="card p-6"><p>{error || '积分信息暂不可用'}</p><button className="btn-primary mt-3" onClick={() => { setLoading(true); load() }}>重试</button></div>
-  const link = `${webOrigin()}/login?mode=register&invite=${invite?.code || ''}`
-  const native = isNative()
+  const link = `${location.origin}/login?mode=register&invite=${invite?.code || ''}`
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-up space-y-4 min-w-0">
@@ -133,7 +131,6 @@ export default function Rewards() {
 
       </div>
 
-      {!native && (<>
       {/* 积分套餐 */}
       <div className="card p-5">
         <div className="section-title mb-1">积分套餐购买（微信 / 支付宝）</div>
@@ -161,14 +158,6 @@ export default function Rewards() {
           {!payProducts.length && <div className="text-xs text-slate-400 col-span-3">暂无套餐</div>}
         </div>
       </div>
-
-      </>)}
-      {native && (
-        <div className="card p-5">
-          <div className="section-title mb-1">积分套餐</div>
-          <p className="text-sm text-slate-500">App 内暂不支持购买积分套餐，请在网站 <b>{webOrigin()}</b> 购买；App 可正常查看积分余额与消耗。</p>
-        </div>
-      )}
 
       {/* 邀请好友 */}
       <div className="card p-5 min-w-0">
