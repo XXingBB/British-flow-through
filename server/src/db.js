@@ -671,6 +671,20 @@ export function initDb() {
     committed_at TEXT DEFAULT ${DEF},
     PRIMARY KEY(user_id, revision)
   );
+  CREATE TABLE IF NOT EXISTS mobile_snapshots (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    epoch BIGINT NOT NULL,
+    at_revision BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    created_at TEXT DEFAULT ${DEF}
+  );
+  CREATE TABLE IF NOT EXISTS mobile_snapshot_rows (
+    snapshot_id TEXT NOT NULL,
+    word_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY(snapshot_id, word_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）

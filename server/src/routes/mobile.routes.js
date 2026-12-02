@@ -4,7 +4,7 @@ import { db } from '../db.js'
 import { sanitizeUser, requireAuth } from '../auth.js'
 import * as RW from '../rewards.js'
 import { capabilities, createSession, refreshSession, logoutSession, registerClient } from '../mobile-auth.js'
-import { packList, packManifest, packChunk, pushEvents, syncState, changes } from '../mobile-sync.js'
+import { packList, packManifest, packChunk, pushEvents, syncState, changes, createSnapshot, snapshotPage } from '../mobile-sync.js'
 
 const router = express.Router()
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -86,6 +86,12 @@ router.post('/sync/events', requireAuth, (req, res) => {
 })
 router.get('/sync/changes', requireAuth, (req, res) => {
   const r = changes(req.user.id, req.query.cursor)
+  if (r.error) return res.status(r.status || 400).json(r)
+  res.json(r)
+})
+router.post('/sync/snapshots', requireAuth, (req, res) => res.json(createSnapshot(req.user.id)))
+router.get('/sync/snapshots/:id', requireAuth, (req, res) => {
+  const r = snapshotPage(req.user.id, req.params.id, req.query.cursor)
   if (r.error) return res.status(r.status || 400).json(r)
   res.json(r)
 })

@@ -49,6 +49,17 @@
 - 实测（`scripts/mobile-sync-test.mjs`）：2 事件 APPLIED、retry 返回相同 receipts、payload 冲突 409、seq 缺口 409、state seq 2/3、changes 1 条后 checkpoint 无新变更。
 - **未完成**：移动端 SQLite 本地库/outbox/投影、快照（snapshots）接口、目录 epoch 变更与删词流程、500 事件性能与故障注入。
 
+## M1 Capacitor 工程（本轮新增）
+- 已安装并锁定 **Capacitor 9.0.0**（core/android/ios/cli，精确版本）。
+- 已生成原生工程：`web/android/`（72 文件）、`web/ios/`（36 文件，Swift Package），`cap copy` 成功将 `dist` 资源复制进两端工程。
+- 根命令已加入：`mobile:web:build`（校验并注入 `VITE_APP_TARGET=native`/HTTPS origin）、`mobile:sync`、`mobile:android:open`、`mobile:ios:open`、`mobile:android:debug`、`mobile:ios:debug`。
+- ⚠️ 仍无法产出 APK/IPA：缺 Android SDK/JDK 与 macOS/Xcode；原生 TTS、Keychain/Keystore 插件与真机验证未开始。
+
+## M3 服务端快照（本轮新增）
+- `POST /sync/snapshots`：物化当前用户词汇进度快照（15 分钟有效）
+- `GET /sync/snapshots/:id?cursor=`：500 行/页、`nextPageCursor`、末页返回 `checkpointCursor`
+- 实测：快照 63 行完整返回、checkpoint 后 `changes` 为 0；跨客户端同词冲突返回 `CONFLICT`。
+
 ## 下一阶段（建议顺序）
 - M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
 - M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。

@@ -16,7 +16,13 @@
     "start": "node server/src/index.js",
     "start:admin": "node server/src/admin-server.js",
     "seed": "node scripts/seed_db.mjs",
-    "extract": "python scripts/extract_vocab.py"
+    "extract": "python scripts/extract_vocab.py",
+    "mobile:web:build": "node scripts/mobile/build-web.mjs",
+    "mobile:sync": "pnpm mobile:web:build && pnpm -C web exec cap sync",
+    "mobile:android:open": "pnpm -C web exec cap open android",
+    "mobile:ios:open": "pnpm -C web exec cap open ios",
+    "mobile:android:debug": "pnpm mobile:sync && pnpm -C web exec cap run android",
+    "mobile:ios:debug": "pnpm mobile:sync && pnpm -C web exec cap run ios"
   },
   "devDependencies": {
     "concurrently": "^9.0.1",

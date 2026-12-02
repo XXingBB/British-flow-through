@@ -154,8 +154,7 @@ export function syncState(userId, clientId) {
 function signCursor(obj) { return Buffer.from(JSON.stringify({ ...obj, exp: Date.now() + CURSOR_TTL })).toString('base64url') }
 function readCursor(s) { try { const o = JSON.parse(Buffer.from(String(s), 'base64url').toString('utf8')); if (!o || o.exp < Date.now()) return null; return o } catch { return null } }
 
-export function changes(userId, cursor) {
-  const head = db.prepare('SELECT revision FROM mobile_sync_heads WHERE user_id=?').get(userId)
+export function changes(userId, cursor) {  const head = db.prepare('SELECT revision FROM mobile_sync_heads WHERE user_id=?').get(userId)
   const current = Number(head?.revision || 0)
   let from = 0, to = current
   if (cursor) {
@@ -171,5 +170,35 @@ export function changes(userId, cursor) {
   const resp = { catalogEpoch: String(epoch()), fromRevision: String(from), toRevision: String(to), changes: changesArr, hasMore }
   if (hasMore) resp.nextCursor = signCursor({ uid: userId, epoch: epoch(), from: lastRev, to })
   else resp.checkpointCursor = signCursor({ uid: userId, epoch: epoch(), from: to, to: null })
+  return resp
+}
+
+export function createSnapshot(userId) {
+  const head = db.prepare('SELECT revision FROM mobile_sync_heads WHERE user_id=?').get(userId)
+  const revision = Number(head?.revision || 0)
+  const ep = epoch()
+  const id = crypto.randomUUID()
+  const expires = Date.now() + 15 * 60000
+  db.prepare('INSERT INTO mobile_snapshots (id, user_id, epoch, at_revision, expires_at) VALUES (?,?,?,?,?)').run(id, userId, ep, revision, expires)
+  const rows = db.prepare('SELECT * FROM user_word_progress WHERE user_id=?').all(userId)
+  const ins = db.prepare('INSERT INTO mobile_snapshot_rows (snapshot_id, word_id, body) VALUES (?,?,?) ON CONFLICT (snapshot_id, word_id) DO NOTHING')
+  for (const r of rows) ins.run(id, r.word_id, JSON.stringify(progressDTO(r)))
+  return { snapshotId: id, catalogEpoch: String(ep), atRevision: String(revision), rowCount: rows.length, expiresAt: new Date(expires).toISOString() }
+}
+
+export function snapshotPage(userId, id, cursor) {
+  const snap = db.prepare('SELECT * FROM mobile_snapshots WHERE id=? AND user_id=?').get(id, userId)
+  if (!snap || Number(snap.expires_at) < Date.now()) return { error: 'SNAPSHOT_EXPIRED', status: 410, message: '快照失效' }
+  let offset = 0
+  if (cursor) {
+    const c = readCursor(cursor)
+    if (!c || Number(c.uid) !== Number(userId) || c.sid !== id) return { error: 'CURSOR_EXPIRED', status: 410, message: '分页游标失效' }
+    offset = Number(c.off || 0)
+  }
+  const rows = db.prepare('SELECT word_id, body FROM mobile_snapshot_rows WHERE snapshot_id=? ORDER BY word_id LIMIT ? OFFSET ?').all(id, 501, offset)
+  const page = rows.slice(0, 500)
+  const hasMore = rows.length > 500
+  const resp = { items: page.map((r) => { try { return JSON.parse(r.body) } catch { return null } }).filter(Boolean), nextPageCursor: hasMore ? signCursor({ uid: userId, epoch: Number(snap.epoch), sid: id, off: offset + 500 }) : null, complete: !hasMore }
+  if (!hasMore) resp.checkpointCursor = signCursor({ uid: userId, epoch: Number(snap.epoch), from: Number(snap.at_revision), to: null })
   return resp
 }

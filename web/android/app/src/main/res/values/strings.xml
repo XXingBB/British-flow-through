@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">British Flow Through</string>
+    <string name="title_activity_main">British Flow Through</string>
+    <string name="package_name">com.bft.learning</string>
+    <string name="custom_url_scheme">com.bft.learning</string>
+</resources>
