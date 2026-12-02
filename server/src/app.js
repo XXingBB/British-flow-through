@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.routes.js'
 import coreRoutes from './routes/core.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 import payRoutes from './routes/pay.routes.js'
+import mobileRoutes from './routes/mobile.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
 import { ipOf } from './geo.js'
@@ -55,6 +56,7 @@ export function createApp({ adminMode = false } = {}) {
   })
 
   app.use('/api/auth', authRoutes)
+  app.use('/api/mobile/v1', mobileRoutes)
   app.use('/api/admin', adminRoutes)
   app.use('/api', payRoutes)
   app.use('/api', coreRoutes)

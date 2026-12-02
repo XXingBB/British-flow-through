@@ -1,3 +1,6 @@
+import { apiBase, isNative, platform } from './platform/runtime'
+import { secureGet, secureSet, clientId } from './platform/secureStorage'
+
 export interface User {
   id: number
   email: string
@@ -58,12 +61,21 @@ function requestError(message: string, status?: number, code?: string) {
   return Object.assign(new Error(message), { status, code })
 }
 
+async function mobileRefresh(): Promise<Response> {
+  const t = secureGet()
+  if (!t) return new Response(null, { status: 401 })
+  return fetch(apiBase() + '/mobile/v1/auth/refresh', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+    body: JSON.stringify({ operationId: crypto.randomUUID(), clientId: clientId() }),
+  })
+}
+
 let refreshing: Promise<boolean> | null = null
 let refreshingSession = ''
 async function tryRefresh(originalSession: string): Promise<boolean> {
   if (!refreshing || refreshingSession !== originalSession) {
     refreshingSession = originalSession
-    const pending = fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+    const pending = (isNative() ? mobileRefresh() : fetch(apiBase() + '/auth/refresh', { method: 'POST', credentials: 'include' }))
       .then(async (r) => {
         // A transport/server failure does not mean that the session expired.
         if (sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
@@ -71,7 +83,7 @@ async function tryRefresh(originalSession: string): Promise<boolean> {
         if (!r.ok) throw requestError('暂时无法验证登录状态，请稍后重试', r.status)
         const d = await r.json()
         if (sessionVersion() !== originalSession) throw requestError('登录状态已更改，请重试', undefined, 'SESSION_CHANGED')
-        if (d.accessToken) { writeToken(d.accessToken); return true }
+        if (d.accessToken) { writeToken(d.accessToken); if (isNative() && d.refreshToken) secureSet(d.refreshToken); return true }
         throw requestError('登录服务响应异常，请重试')
       })
       .finally(() => { if (refreshing === pending) refreshing = null })
@@ -92,7 +104,7 @@ async function request<T = any>(path: string, opts: { method?: string; body?: an
   }
   let res: Response
   try {
-    res = await fetch('/api' + path, {
+    res = await fetch(apiBase() + path, {
       method, headers, credentials: 'include',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     })
@@ -142,10 +154,29 @@ export const api = {
   delete: <T = any>(p: string) => request<T>(p, { method: 'DELETE' }),
   auth: {
     sendCode: (email: string, purpose = 'register') => request('/auth/send-code', { method: 'POST', body: { email, purpose }, auth: false }),
-    register: (b: any) => request('/auth/register', { method: 'POST', body: b, auth: false }),
-    login: (b: any) => request('/auth/login', { method: 'POST', body: b, auth: false }),
+    register: async (b: any) => {
+      if (!isNative()) return request('/auth/register', { method: 'POST', body: b, auth: false })
+      const r = await fetch(apiBase() + '/mobile/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...b, clientId: clientId(), platform: platform() }) })
+      const d: any = await r.json().catch(() => ({}))
+      if (!r.ok) throw requestError(d.error || '注册失败', r.status, d.code)
+      setToken(d.accessToken); secureSet(d.refreshToken); return d
+    },
+    login: async (b: any) => {
+      if (!isNative()) return request('/auth/login', { method: 'POST', body: b, auth: false })
+      const r = await fetch(apiBase() + '/mobile/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...b, clientId: clientId(), platform: platform() }) })
+      const d: any = await r.json().catch(() => ({}))
+      if (!r.ok) throw requestError(d.error || '登录失败', r.status, d.code)
+      setToken(d.accessToken); secureSet(d.refreshToken); return d
+    },
     me: () => request('/auth/me'),
-    logout: () => request('/auth/logout', { method: 'POST' }),
+    logout: async () => {
+      if (isNative()) {
+        const t = secureGet()
+        try { if (t) await fetch(apiBase() + '/mobile/v1/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }) } catch {}
+        secureSet(null); setToken(null); return { ok: true }
+      }
+      return request('/auth/logout', { method: 'POST' })
+    },
   },
 }
 

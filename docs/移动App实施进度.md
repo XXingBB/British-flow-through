@@ -1,0 +1,51 @@
+# 移动 App 实施进度（M0 / M1 部分）
+
+> 依据：`docs/移动App开发Spec*.md`（2026-12-02 版）。目标为 A 联网可用版先行，B 离线增强后续。
+
+## 环境盘点（M0）
+- 本机：Windows + Node 24 + pnpm 11；项目 `D:\Git_Ku\British-flow-through`。
+- **缺失**：Android SDK / `adb`（无法本机构建 APK）、macOS/Xcode（无法构建 iOS）。因此原生安装包与真机验收标记为 **待环境/待执行**，不在本轮声称完成。
+- 构建目标：Android 10+/iOS 16+（候选，需 M0 真机验证后冻结）。
+- 签名：私有安装；Android release keystore、iOS Ad Hoc 均待准备并按构建附录执行。
+
+## 本轮已实现（M1 基础）
+1. **移动认证 API（A 层）**：`server/src/routes/mobile.routes.js` + `server/src/mobile-auth.js`
+   - `GET /api/mobile/v1/capabilities`
+   - `POST /api/mobile/v1/auth/login`：邮箱密码 → 独立移动 session（Access 15min + Refresh 90/180 天）
+   - `POST /api/mobile/v1/auth/register`：复用邮箱验证码注册并签发移动会话
+   - `POST /api/mobile/v1/auth/refresh`：Refresh 轮换 + **operationId 5 分钟恢复窗**（幂等重放）
+   - `POST /api/mobile/v1/auth/logout`：撤销本机移动会话
+   - `POST /api/mobile/v1/clients`：clientId 幂等登记（seq 水位 0/1）
+   - 新增表：`mobile_sessions`、`mobile_refresh_ops`、`mobile_clients`
+2. **平台适配层**：`web/src/platform/runtime.ts`（isNative/platform/apiBase/webOrigin）、`secureStorage.ts`（Web 暂用 localStorage，原生安全存储 TODO）
+3. **移动网络/认证接入**：`web/src/api.ts`
+   - API 基址：原生使用 `VITE_API_ORIGIN`（不含 `/api`），Web 同源 `/api`
+   - 原生登录/注册/刷新/退出走 `/api/mobile/v1/auth/*`，Refresh 存安全存储抽象
+   - Service Worker 在原生下不注册（`main.tsx`）
+4. **原生端购买边界**：积分页在原生隐藏购买/沙箱入口，提示去网站购买；邀请链接改用 `VITE_WEB_ORIGIN`
+5. **Capacitor 配置**：`web/capacitor.config.ts`（appId `com.bft.learning`，webDir `dist`）；尚未 `cap add android/ios`（缺 SDK/Mac）
+
+## 验证
+- 2026-12-02 本地实测（`scripts/mobile-auth-test.mjs`）：
+  - `GET /api/mobile/v1/capabilities` → 200（protocol=1）
+  - `POST /auth/login` → 200（access/refresh/expectedSeq=1）
+  - `POST /auth/refresh` 同 operationId 重放 → 两次返回相同 access/refresh（恢复窗生效）
+  - `POST /clients` → 200（lastTerminalSeq=0, expectedSeq=1）
+  - `POST /auth/logout` → 200；注销后 refresh → 401 `REFRESH_INVALID`
+  - `POST /auth/register`（邮箱验证码）→ 200（新用户，送 100 积分）
+- `pnpm -C web build` 通过（含平台适配与原生认证分支）。
+- 未执行：原生编译、签名、四类真机、离线同步（B）、本地通知。
+
+## 已知/待办
+- 原生安全存储当前使用 `platform/secureStorage.ts` 的 localStorage 兜底，M1 需替换 Keychain/Keystore 插件（Token 不得长期落 localStorage）。
+- `mobileSync:false`，B 层离线词包/outbox/同步接口尚未实现（下一步 M2/M3）。
+
+## 下一阶段（建议顺序）
+- M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
+- M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。
+- M4：提醒、平板/键盘/返回适配、全部在线模块回归。
+- M5：真机矩阵、签名 APK/IPA、安装/升级/续签/回滚手册。
+
+## 待用户/环境提供
+- Android 构建机（Android Studio/SDK/JDK）或可用 CI；Android release keystore 与保管人。
+- macOS + Apple Developer Program（Ad Hoc）与目标设备 UDID，用于 iOS 签名安装。

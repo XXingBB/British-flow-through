@@ -604,6 +604,36 @@ export function initDb() {
     created_at TEXT DEFAULT ${DEF},
     paid_at TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS mobile_sessions (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    client_id TEXT,
+    refresh_hash TEXT,
+    idle_expires BIGINT,
+    absolute_expires BIGINT,
+    revoked INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT ${DEF},
+    last_used_at TEXT DEFAULT ${DEF}
+  );
+  CREATE TABLE IF NOT EXISTS mobile_refresh_ops (
+    session_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    old_hash TEXT,
+    request_hash TEXT,
+    response_enc TEXT,
+    replay_until BIGINT,
+    created_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(session_id, operation_id)
+  );
+  CREATE TABLE IF NOT EXISTS mobile_clients (
+    user_id INTEGER NOT NULL,
+    client_id TEXT NOT NULL,
+    last_terminal_seq BIGINT DEFAULT 0,
+    expected_seq BIGINT DEFAULT 1,
+    created_at TEXT DEFAULT ${DEF},
+    PRIMARY KEY(user_id, client_id)
+  );
   `)
 
   // 轻量迁移：为旧库补齐后加的列（PG information_schema）
