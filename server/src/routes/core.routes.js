@@ -1,4 +1,5 @@
 import express from 'express'
+import { randomUUID } from 'node:crypto'
 import { db } from '../db.js'
 import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
@@ -154,6 +155,17 @@ router.post('/vocab/:id/review', (req, res) => {
   }
   db.prepare('INSERT INTO review_logs (user_id, word_id, rating, prev_interval, new_interval) VALUES (?,?,?,?,?)')
     .run(req.user.id, w.id, rating, prev?.interval_days ?? 0, next.interval_days)
+  // 与移动同步一致：Web 评分也推进 progress_version 与用户 revision
+  try {
+    const evtId = randomUUID()
+    db.prepare('UPDATE user_word_progress SET progress_version = COALESCE(progress_version,0) + 1, last_applied_event_id = ? WHERE user_id=? AND word_id=?').run(evtId, req.user.id, w.id)
+    const pr = db.prepare('SELECT * FROM user_word_progress WHERE user_id=? AND word_id=?').get(req.user.id, w.id)
+    const dto = { wordId: pr.word_id, progressVersion: String(pr.progress_version || 0), lastAppliedEventId: pr.last_applied_event_id || null, ease: Number(pr.ease), intervalDays: Number(pr.interval_days), repetitions: Number(pr.repetitions), dueAt: pr.due_at || null, status: pr.status, lastReviewedAt: pr.last_reviewed_at || null, correctCount: Number(pr.correct_count), wrongCount: Number(pr.wrong_count) }
+    db.prepare('INSERT INTO mobile_sync_heads (user_id, revision) VALUES (?,0) ON CONFLICT (user_id) DO NOTHING').run(req.user.id)
+    const rev = Number(db.prepare('SELECT revision FROM mobile_sync_heads WHERE user_id=?').get(req.user.id).revision) + 1
+    db.prepare('UPDATE mobile_sync_heads SET revision=? WHERE user_id=?').run(rev, req.user.id)
+    db.prepare('INSERT INTO mobile_vocab_changes (user_id, revision, delta) VALUES (?,?,?)').run(req.user.id, rev, JSON.stringify({ upserts: [dto], tombstones: [] }))
+  } catch (e) {}
   // 不认识(0)/模糊(1) → 自动进入错题本；认识/很简单(>=2) → 若曾错则标记掌握
   if (rating <= 1) {
     const stem = `${w.word}${w.pos ? ' ' + w.pos : ''} —— ${w.meaning || ''}`

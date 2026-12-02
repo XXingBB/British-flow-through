@@ -60,6 +60,12 @@
 - `GET /sync/snapshots/:id?cursor=`：500 行/页、`nextPageCursor`、末页返回 `checkpointCursor`
 - 实测：快照 63 行完整返回、checkpoint 后 `changes` 为 0；跨客户端同词冲突返回 `CONFLICT`。
 
+## M4 平台能力与一致性（本轮新增）
+- **TTS 适配层** `web/src/platform/tts.ts`：优先原生 `TextToSpeech` 插件，缺失时回退 `speechSynthesis`；词卡发音与听力播放统一走适配层（不再直接依赖浏览器 API）。
+- **本地提醒** `web/src/platform/notifications.ts`：Capacitor `LocalNotifications` 优先（每日固定时间、账号退出取消）；Web 仅保存偏好并提示“安装 App 后生效”。设置页新增「每日学习提醒（App）」开关/时间。
+- **Web 与 App 一致性**：Web 旧评分 `/api/vocab/:id/review` 现在也推进 `progress_version` 与用户 `revision` 并写入 `mobile_vocab_changes`，App 增量拉取可见 Web 的评分。
+- 验证：Web 评分后 `sync/state` revision 3→4，`sync/changes` 包含该 wordId；设置页提醒卡渲染正常。
+
 ## 下一阶段（建议顺序）
 - M1 剩余：安装 Capacitor 依赖并 `cap add android`（需 Android SDK）、`cap add ios`（需 macOS）；原生 TTS/安全存储插件选型与桥接。
 - M2/M3：SQLite/词包/outbox/同步服务（数据附录协议）。
