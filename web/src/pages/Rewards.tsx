@@ -61,9 +61,10 @@ export default function Rewards() {
   const link = `${location.origin}/login?mode=register&invite=${invite?.code || ''}`
 
   return (
-    <div className="max-w-3xl mx-auto animate-fade-up space-y-4">
+    <div className="max-w-4xl mx-auto animate-fade-up space-y-4">
       <div><h1 className="text-2xl font-extrabold text-slate-900">积分中心</h1><p className="muted mt-0.5">全部 AI 功能按次消耗积分；积分可通过购买套餐或邀请好友获得</p></div>
 
+      <div className="grid lg:grid-cols-3 gap-4">
       {/* 我的积分 */}
       <div className="card p-6 bg-gradient-to-br from-brand-600 to-indigo-800 text-white border-0 relative overflow-hidden">
         <div className="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-2xl" />
@@ -75,7 +76,7 @@ export default function Rewards() {
       </div>
 
       {/* 积分消耗预估 */}
-      <div className="card p-5">
+      <div className="card p-5 lg:col-span-2">
         <div className="flex items-center justify-between mb-2"><div className="section-title">积分消耗预估</div><span className="chip bg-brand-50 text-brand-600">正常使用 ≈ {TOTAL} 积分/月</span></div>
         <p className="text-xs text-slate-400 mb-3">按“普通活跃学习者”估算：轻量约 200 / 正常约 {TOTAL} / 重度约 900 积分每月。</p>
         <div className="overflow-x-auto"><table className="w-full text-sm min-w-[420px]">
@@ -83,6 +84,8 @@ export default function Rewards() {
           <tbody>{ESTIMATE.map(([n, c, f, p]) => <tr key={n as string} className="border-b border-slate-50 last:border-0"><td className="py-1.5 pr-3 text-slate-700">{n}</td><td className="py-1.5 pr-3 text-slate-500">{c}</td><td className="py-1.5 pr-3 text-slate-500">{f}</td><td className="py-1.5 text-right font-semibold text-slate-800">{p}</td></tr>)}</tbody>
           <tfoot><tr><td colSpan={3} className="pt-2 text-right text-xs text-slate-400">合计 / 月</td><td className="pt-2 text-right font-extrabold text-brand-600">{TOTAL}</td></tr></tfoot>
         </table></div>
+      </div>
+
       </div>
 
       {/* 积分套餐 */}
