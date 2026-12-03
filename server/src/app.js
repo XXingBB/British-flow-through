@@ -5,16 +5,19 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import config from './config.js'
 import { db, initDb } from './db.js'
+import { ensureMobileSchema } from './mobile/schema.mjs'
 import { ensureSeed } from './seed.js'
 import authRoutes from './routes/auth.routes.js'
 import coreRoutes from './routes/core.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 import payRoutes from './routes/pay.routes.js'
+import mobileRoutes from './routes/mobile.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
 import { ipOf } from './geo.js'
 
 initDb()
+ensureMobileSchema()
 export const seed = ensureSeed()
 
 process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e))
@@ -56,6 +59,7 @@ export function createApp({ adminMode = false } = {}) {
 
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api/mobile/v1', mobileRoutes)
   app.use('/api', payRoutes)
   app.use('/api', coreRoutes)
   app.use('/api', (req, res) => res.status(404).json({ error: '接口不存在' }))
