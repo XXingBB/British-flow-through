@@ -1,5 +1,5 @@
 // SM-2 间隔重复调度
-export function schedule(prev, rating, nowMs = Date.now()) {
+export function schedule(prev, rating) {
   // rating: 0=again 1=hard 2=good 3=easy
   let ease = prev?.ease ?? 2.5
   let interval = prev?.interval_days ?? 0
@@ -18,7 +18,7 @@ export function schedule(prev, rating, nowMs = Date.now()) {
     reps += 1
   }
 
-  const due = new Date(nowMs + interval * 24 * 60 * 60 * 1000)
+  const due = new Date(Date.now() + interval * 24 * 60 * 60 * 1000)
   const status = interval >= 21 ? 'mastered' : reps > 0 ? 'review' : 'new'
   return { ease, interval_days: interval, repetitions: reps, due_at: due.toISOString(), status }
 }

@@ -10,10 +10,8 @@ import { antiSpam } from '../abuse.js'
 import * as EX from '../exam.js'
 import { validatePagination, validateProfileFields, positiveDays } from '../validation.js'
 import { lockFeatureResources } from '../record-locks.js'
-import { getSyncRpc } from '../mobile/sync-client.mjs'
 
 const router = express.Router()
-const reviewRpc = getSyncRpc()
 router.use(requireAuth, validatePagination)
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next)
@@ -136,19 +134,41 @@ router.get('/vocab/:id', (req, res) => {
   res.json({ word: mapWord(w) })
 })
 
-// B3：旧 Web 评分改为经同一权威复习服务（Worker 事务 + 用户锁 + revision），
-// 保持旧响应 { ok, next, awardedPoints } 兼容。
-router.post('/vocab/:id/review', wrap(async (req, res) => {
+router.post('/vocab/:id/review', (req, res) => {
   const rating = Number(req.body?.rating)
   if (![0, 1, 2, 3].includes(rating)) return res.status(400).json({ error: '无效的评分' })
-  try {
-    const r = await reviewRpc.call('applyWebReview', { userId: req.user.id, wordId: req.params.id, rating }, { timeoutMs: 15000 })
-    res.json({ ok: true, next: r.next, awardedPoints: r.awardedPoints })
-  } catch (e) {
-    if (e.code === 'WORD_UNAVAILABLE') return res.status(404).json({ error: '词条不存在' })
-    res.status(e.status || 500).json({ error: '评分失败', code: e.code || 'INTERNAL_ERROR', retryable: (e.status || 500) >= 500 })
+  const w = db.prepare('SELECT * FROM words WHERE id = ?').get(req.params.id)
+  if (!w) return res.status(404).json({ error: '词条不存在' })
+  const prev = db.prepare('SELECT * FROM user_word_progress WHERE user_id = ? AND word_id = ?').get(req.user.id, w.id)
+  const next = schedule(prev, rating)
+  if (prev) {
+    db.prepare(`UPDATE user_word_progress SET ease=?, interval_days=?, repetitions=?, due_at=?, status=?, last_reviewed_at=?,
+        correct_count = correct_count + ?, wrong_count = wrong_count + ? WHERE id = ?`)
+      .run(next.ease, next.interval_days, next.repetitions, next.due_at, next.status,
+        new Date().toISOString(), rating >= 2 ? 1 : 0, rating === 0 ? 1 : 0, prev.id)
+  } else {
+    db.prepare(`INSERT INTO user_word_progress (user_id, word_id, status, ease, interval_days, repetitions, due_at, last_reviewed_at, correct_count, wrong_count)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(req.user.id, w.id, next.status, next.ease, next.interval_days, next.repetitions, next.due_at,
+        new Date().toISOString(), rating >= 2 ? 1 : 0, rating === 0 ? 1 : 0)
   }
-}))
+  db.prepare('INSERT INTO review_logs (user_id, word_id, rating, prev_interval, new_interval) VALUES (?,?,?,?,?)')
+    .run(req.user.id, w.id, rating, prev?.interval_days ?? 0, next.interval_days)
+  // 不认识(0)/模糊(1) → 自动进入错题本；认识/很简单(>=2) → 若曾错则标记掌握
+  if (rating <= 1) {
+    const stem = `${w.word}${w.pos ? ' ' + w.pos : ''} —— ${w.meaning || ''}`
+    const analysis = `音标：${w.phonetic || ''}；释义：${w.meaning || ''}`
+    db.prepare(`INSERT INTO wrong_questions (user_id, source, ref_id, section, knowledge_point, stem, options_json, answer_idx, chosen_idx, analysis)
+      VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT (user_id, source, ref_id) DO UPDATE SET chosen_idx=EXCLUDED.chosen_idx, resolved=0, retry_correct=0`)
+      .run(req.user.id, 'vocab', w.id, 'vocab', '词汇辨析', stem, '[]', null, rating, analysis)
+  } else {
+    db.prepare("UPDATE wrong_questions SET resolved=1 WHERE user_id=? AND source='vocab' AND ref_id=?").run(req.user.id, w.id)
+  }
+  bumpDaily(req.user.id, 'words_learned', 1, 1)
+  const pts = RW.addPoints(req.user.id, { action: 'vocab', points: 2, maxPerDay: 30, note: '词汇复习' })
+  res.json({ ok: true, next, awardedPoints: pts })
+})
 
 router.get('/vocab-progress/stats', (req, res) => {
   const rows = db.prepare(`SELECT status, COUNT(*) c FROM user_word_progress WHERE user_id = ? GROUP BY status`).all(req.user.id)
