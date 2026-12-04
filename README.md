@@ -256,18 +256,76 @@ GET  /api/site                        官网公开内容（公告/学习入口�
 
 ---
 
+## 🔎 RAG 检索增强（本地试点）
+
+在「写作 AI 批改」与「AI 教练答疑」中接入 **pgvector + 本地 embedding（bge-small-zh-v1.5，512 维）** 的检索增强：
+检索到的资料片段会拼入 prompt 的“参考资料”区块，并在结果中通过 `references` 字段返回、前端展示“参考依据”。
+
+- **降级安全**：未安装 pgvector、无索引、模型加载失败或检索超时，均自动降级为空引用，不影响原有 AI/规则批改流程。
+- **不阻塞主线程**：检索使用独立异步 `pg.Pool`，不复用同步门面；`rag_chunks` 表在 `initDb()` 之外单独迁移。
+- **可控开关**：`RAG_ENABLED=false` 可整体关闭；`RAG_MIN_SCORE`（默认 0.55）控制相关性阈值，不相关问题不硬凑结果。
+
+环境变量（可选，均有默认值）：
+
+```
+RAG_ENABLED=true                 # 总开关
+RAG_MODEL=Xenova/bge-small-zh-v1.5
+RAG_EMBED_DIM=512
+RAG_MIN_SCORE=0.55               # 余弦相关度阈值
+RAG_TOPK=4                       # 每次检索返回条数
+RAG_MODEL_HOST=https://hf-mirror.com   # 模型下载镜像（可改回 https://huggingface.co）
+RAG_TABLE=rag_chunks
+RAG_CACHE_DIR=<root>/.cache/transformers
+```
+
+落地步骤（需带 pgvector 的 PostgreSQL，例如 `pgvector/pgvector:pg15`）：
+
+```powershell
+# 1. 建扩展与表（幂等）
+pnpm rag:migrate
+# 2. 把资料放入 data/rag_sources（支持 .md/.txt/.pdf），构建向量索引（幂等，按 source_file 先删后插）
+pnpm rag:build            # 或先 --dry-run 预览分块
+# 3. 测试
+pnpm test:rag             # 模块级：embedding/检索/降级/引用裁剪
+pnpm test:rag:api         # HTTP 集成：写作批改 + 教练 + 历史 references（需服务已启动）
+```
+
+> 当前仓库 `data/rag_sources/` 内置 6 份可复现的英语学习资料（评分标准/翻译技巧/语法/范文/高频句型）作为试点语料；
+> 正式使用时可把用户提供的真题解析、范文等放入该目录后重跑 `pnpm rag:build`。
+
 ## 📱 多端适配说明
 
 - **断点**：移动端（<768）底部 5 Tab + 悬浮 AI 教练；平板/桌面（≥768）左侧固定导航 + 内容区。
 - **触控优化**：`active:scale`、`safe-area-inset`、横向 Tab 隐藏滚动条。
 - **PWA**：`manifest.webmanifest` + `sw.js`，支持"添加到主屏幕"、离线壳缓存。
 
+### Android App（Capacitor 8）
+
+安装包显示为 **BFT 英语**，包名为 `xyz.ynova.bft`，最低系统版本为 Android 7（API 24）。App 内置学员端页面，登录及学习数据使用现有 API。词汇发音和听力使用 Android 系统朗读，口语陪练首版支持键盘作答。积分余额和邀请奖励可在 App 中查看。
+
+Android 0.1.1 冷启动时直接显示本地登录页，已有登录凭据的用户可点击「继续上次登录」进行验证。断网和验证超时均会在登录页提示，并允许重试。
+
+在 Windows 上准备 Node.js 22+、pnpm、JDK 21 和 Android Studio Otter（2025.2.1）或更高版本。在 SDK Manager 安装 Android SDK Platform 36、Platform-Tools 和 Build Tools 35.0.0。终端中的 `JAVA_HOME` 指向 JDK 21，`ANDROID_HOME` 指向 Android SDK。首次运行 Gradle 需要联网下载构建依赖。
+
+默认 API 源为 `https://eng.ynova.xyz`。接入测试环境时，在 `web/.env.mobile.local` 设置 HTTPS 源地址（协议、域名和可选端口），例如 `VITE_MOBILE_API_URL=https://api.example.com`。App 会拼接 `/api`，修改后需要重新同步和打包。
+
+从仓库根目录运行以下 PowerShell 命令。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm android:sync
+cd web/android
+.\gradlew.bat :app:assembleDebug
+```
+
+调试签名 APK 位于 `web/android/app/build/outputs/apk/debug/app-debug.apk`。可通过 Android Studio 安装。使用命令行安装时，把 SDK 的 `platform-tools` 加入 `PATH`，然后回到仓库根目录运行 `adb install -r web/android/app/build/outputs/apk/debug/app-debug.apk`。
+
 ---
 
 ## ⚠️ 已知边界与后续
 
-- 语音/听力/口语评分模块（PRD V1.5）尚未实现，音频与 ASR/发音评测可接云服务。
-- iOS 原生打包需 macOS（当前为响应式 Web/PWA，可直接在各端浏览器使用）。
+- Android 首版提供听力播放和键盘口语作答，麦克风识别、发音评测和应用内购买留待后续。
+- iOS 工程留待后续在 macOS 上通过 Xcode 生成和打包。
 - AI 批改质量取决于所配模型；规则兜底仅作演示与成本控制。
 - 内容版权：真题原文版权归主办方，当前仅用于词汇/词频维度，正式运营前需法务确认。
 

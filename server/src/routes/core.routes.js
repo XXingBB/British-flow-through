@@ -4,6 +4,7 @@ import { requireAuth, sanitizeUser } from '../auth.js'
 import { schedule, todayStr } from '../srs.js'
 import { gradeWriting, gradeSentence, coachChat, speakingReply, speakingFeedback, generatePlan, normalizePlan, gradeEtoC, grammarCheck, hasKey } from '../ai.js'
 import { coachReply, dictLookup, kbSearch } from '../agent.js'
+import { ragStatus } from '../rag.js'
 import * as RW from '../rewards.js'
 import * as FEAT from '../features.js'
 import { antiSpam } from '../abuse.js'
@@ -202,6 +203,7 @@ router.post('/practice/writing/grade', wrap(async (req, res) => {
     userText: text,
     exam: prompt?.exam || req.user.exam_goal || 'cet4',
     level: prompt?.level || 'sentence',
+    rag: true,
   }), (result) => {
   const labels = { sentences: result.sentences, dimensions: result.dimensions, strengths: result.strengths, improvements: result.improvements }
   db.prepare(`INSERT INTO writing_submissions (user_id, prompt_id, prompt_text, user_text, ai_raw, score, level, labels_json, source)
@@ -223,6 +225,7 @@ router.get('/practice/writing/history', (req, res) => {
       id: r.id, promptId: r.prompt_id, promptText: r.prompt_text, userText: r.user_text,
       score: r.score, level: r.level, source: r.source, createdAt: r.created_at,
       labels: safeJson(r.labels_json),
+      references: (safeJson(r.ai_raw) || {}).references || [],
     })),
   })
 })
@@ -328,11 +331,11 @@ router.post('/coach/chat', wrap(async (req, res) => {
   const lastUser = [...clean].reverse().find((m) => m.role === 'user')
   if (!lastUser) return res.status(400).json({ error: '消息不能为空' })
   const profile = { examGoal: req.user.exam_goal, targetScore: req.user.target_score, accent: req.user.accent }
-  return runFeature(req, res, 'coach', () => coachReply({ messages: clean, profile, userId: req.user.id }), ({ reply, source, tool }) => {
+  return runFeature(req, res, 'coach', () => coachReply({ messages: clean, profile, userId: req.user.id }), ({ reply, source, tool, references }) => {
   db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'user', lastUser.content)
-  db.prepare('INSERT INTO coach_messages (user_id, role, content) VALUES (?,?,?)').run(req.user.id, 'assistant', reply)
+  db.prepare('INSERT INTO coach_messages (user_id, role, content, references_json) VALUES (?,?,?,?)').run(req.user.id, 'assistant', reply, JSON.stringify(references || []))
   bumpDaily(req.user.id, 'ai_calls', 1)
-  return { reply, source, tool: tool || null, aiEnabled: hasKey() }
+  return { reply, source, tool: tool || null, references: references || [], aiEnabled: hasKey() }
   })
 }))
 
@@ -353,14 +356,16 @@ router.get('/kb/search', (req, res) => {
 })
 
 router.get('/coach/history', (req, res) => {
-  const rows = db.prepare('SELECT role, content, created_at FROM coach_messages WHERE user_id=? ORDER BY id DESC LIMIT 40').all(req.user.id)
-  res.json({ items: rows.reverse() })
+  const rows = db.prepare('SELECT role, content, references_json, created_at FROM coach_messages WHERE user_id=? ORDER BY id DESC LIMIT 40').all(req.user.id)
+  res.json({ items: rows.reverse().map((r) => ({ role: r.role, content: r.content, references: safeJson(r.references_json) || [], createdAt: r.created_at })) })
 })
 
 // 健康/AI 状态
-router.get('/system/status', (req, res) => {
-  res.json({ aiEnabled: hasKey(), words: db.prepare('SELECT COUNT(*) c FROM words').get().c })
-})
+router.get('/system/status', wrap(async (req, res) => {
+  let rag = null
+  try { rag = await ragStatus() } catch { rag = null }
+  res.json({ aiEnabled: hasKey(), words: db.prepare('SELECT COUNT(*) c FROM words').get().c, rag })
+}))
 
 // ---------- 听力精听 ----------
 router.get('/listening/list', (req, res) => {

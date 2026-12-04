@@ -4,3 +4,10 @@ packages:
 
 onlyBuiltDependencies:
   - esbuild
+  - sharp
+  - protobufjs
+
+# pnpm 11 默认在运行脚本前校验依赖并尝试自动安装；本仓库使用本地预装依赖，跳过该校验以免被原生构建脚本阻断。
+verifyDepsBeforeRun: false
+# 原生依赖（sharp 等）已手动构建，pnpm 的“忽略构建脚本”提示不应让命令以非零码退出。
+strictDepBuilds: false

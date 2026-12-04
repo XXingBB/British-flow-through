@@ -622,6 +622,7 @@ export function initDb() {
   ensureColumn('users', 'last_login_at', 'TEXT')
   ensureColumn('users', 'register_ip', 'TEXT')
   ensureColumn('community_posts', 'hidden', 'INTEGER DEFAULT 0')
+  ensureColumn('coach_messages', 'references_json', 'TEXT')
 
   return db
 }

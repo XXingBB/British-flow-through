@@ -191,6 +191,23 @@ export default function Writing() {
                 )}
               </div>
 
+              {result.references && result.references.length > 0 && (
+                <div className="card p-5">
+                  <div className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-1.5"><Icon name="book" className="w-4 h-4" />参考依据</div>
+                  <ul className="space-y-2">
+                    {result.references.map((r, i) => (
+                      <li key={i} className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 leading-relaxed">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="chip bg-brand-50 text-brand-600">{r.sourceFile}</span>
+                          {typeof r.score === 'number' && <span className="text-[10px] text-slate-400">相关度 {r.score}</span>}
+                        </div>
+                        <div>{r.snippet}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {resultPrompt.current?.reference && (
                 <div className="card p-5 bg-emerald-50/40 border-emerald-100">
                   <div className="text-sm font-bold text-emerald-700 mb-2">参考译文（提交后可见）</div>

@@ -1,6 +1,7 @@
 // 统一 Agent 服务层（A11）：上下文 + 工具（词典/语法/知识库）+ 对话
 import { db } from './db.js'
 import { coachChat, grammarCheck } from './ai.js'
+import { retrieve, buildContextBlock, toClientReferences } from './rag.js'
 
 function parse(s, def) { try { return JSON.parse(s || def) } catch { return JSON.parse(def) } }
 
@@ -71,15 +72,22 @@ export async function coachReply({ messages, profile, userId }) {
   const dictM = last.match(/(?:查词典|查单词|词典|单词|什么意思|是什么意思)[:：\s]*([a-zA-Z][a-zA-Z'-]{1,30})/)
   if (dictM) {
     const d = dictLookup(dictM[1])
-    if (d) return { reply: formatDict(d), tool: { type: 'dict', data: d }, source: 'tool' }
+    if (d) return { reply: formatDict(d), tool: { type: 'dict', data: d }, source: 'tool', references: [] }
   }
   // 工具 2：语法检查
   if (/(语法检查|语法|对不对|有错误|改正|纠错)/.test(last) && last.length > 6) {
     const text = last.replace(/.*?(语法检查|语法检查一下|语法|对不对|有错误|改正|纠错)[:：]?/, '').trim()
     if (text && /[a-zA-Z]/.test(text)) {
       const g = await grammarCheck({ text })
-      return { reply: formatGrammar(g), tool: { type: 'grammar', data: g }, source: 'tool' }
+      return { reply: formatGrammar(g), tool: { type: 'grammar', data: g }, source: 'tool', references: [] }
     }
+  }
+  // RAG：仅对普通问答做资料检索（词典/语法工具分支已提前返回，避免每次查词都跑向量检索）
+  let refs = []
+  try {
+    refs = await retrieve(last, { topK: 4 })
+  } catch {
+    refs = []
   }
   // 工具 3：知识库检索增强
   const hits = kbSearch(last, 3)
@@ -87,9 +95,10 @@ export async function coachReply({ messages, profile, userId }) {
   const contextText = [
     `错题知识点：${ctx.weakPoints.join('、') || '暂无'}；已学词汇：${ctx.learned}；最近模考：${ctx.lastMock ? ctx.lastMock.score + '/' + ctx.lastMock.total : '暂无'}。`,
     hits.length ? '知识库参考：' + hits.map((h) => `《${h.question}》${h.answer}`).join('  ') : '',
+    refs.length ? '资料检索参考：\n' + buildContextBlock(refs) : '',
   ].filter(Boolean).join('\n')
   const r = await coachChat({ messages, profile: profile || ctx.profile, context: contextText })
   let reply = r.reply
   if (hits.length) reply += '\n\n参考答疑：' + hits.map((h) => '《' + h.question + '》').join('、')
-  return { reply, tool: hits.length ? { type: 'kb', data: hits.map((h) => ({ id: h.id, question: h.question })) } : null, source: r.source }
+  return { reply, tool: hits.length ? { type: 'kb', data: hits.map((h) => ({ id: h.id, question: h.question })) } : null, source: r.source, references: toClientReferences(refs) }
 }

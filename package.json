@@ -10,13 +10,19 @@
     "admin": "node server/src/admin-server.js",
     "web": "pnpm -C web dev",
     "build": "pnpm -C web build",
+    "android:sync": "pnpm -C web android:sync",
     "typecheck": "pnpm -C web typecheck",
     "test:api-session": "node scripts/test-api-session.mjs",
     "test:backend-regressions": "node server/tests/backend-regressions.mjs",
     "start": "node server/src/index.js",
     "start:admin": "node server/src/admin-server.js",
     "seed": "node scripts/seed_db.mjs",
-    "extract": "python scripts/extract_vocab.py"
+    "extract": "python scripts/extract_vocab.py",
+    "rag:migrate": "node scripts/migrate_rag.mjs",
+    "rag:build": "node scripts/build_rag_index.mjs",
+    "rag:build:dry": "node scripts/build_rag_index.mjs --dry-run",
+    "test:rag": "node scripts/test-rag.mjs",
+    "test:rag:api": "node scripts/test-rag-api.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.0.1",

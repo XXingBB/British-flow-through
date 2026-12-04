@@ -3,7 +3,7 @@ import { api } from '../api'
 import { Icon, Spinner } from './ui'
 import Dialog from './Dialog'
 
-interface Msg { role: 'user' | 'assistant'; content: string }
+interface Msg { role: 'user' | 'assistant'; content: string; references?: { sourceFile: string; snippet: string; score?: number }[] }
 
 const QUICK = ['帮我制定本周学习计划', '考研英语作文怎么提分？', '查词典 preferable', '语法检查 She go to school yesterday']
 
@@ -26,7 +26,7 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
     setMsgs(next); setInput(''); setBusy(true)
     try {
       const d = await api.post('/coach/chat', { messages: next.map((m) => ({ role: m.role, content: m.content })) })
-      setMsgs([...next, { role: 'assistant', content: d.reply }])
+      setMsgs([...next, { role: 'assistant', content: d.reply, references: d.references || [] }])
     } catch (e: any) {
       setMsgs([...next, { role: 'assistant', content: '抱歉，暂时无法回答：' + e.message }])
     } finally {
@@ -53,6 +53,16 @@ export default function CoachDrawer({ open, onClose }: { open: boolean; onClose:
               <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap
                 ${m.role === 'user' ? 'bg-brand-600 text-white rounded-br-md' : 'bg-white text-slate-700 border border-slate-100 rounded-bl-md shadow-sm'}`}>
                 {m.content}
+                {m.role === 'assistant' && m.references && m.references.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                    <div className="text-[10px] text-slate-400">参考依据</div>
+                    {m.references.map((r, j) => (
+                      <div key={j} className="text-[11px] text-slate-500 leading-snug">
+                        <span className="font-medium text-brand-600">{r.sourceFile}</span> · {r.snippet}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}
