@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, Word, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast, Empty } from '../components/ui'
+import { useSpeechPlayback } from '../mobileSpeech'
 
 const EXAMS = ['cet4', 'cet6', 'kaoyan']
 const RATINGS = [
@@ -26,8 +27,10 @@ export default function Vocab() {
   const [metaLoading, setMetaLoading] = useState(false)
   const loadVersion = useRef(0)
   const ratingLock = useRef(false)
+  const { play, stop, playingText } = useSpeechPlayback()
 
   const load = useCallback(async (ex: string) => {
+    stop()
     const version = ++loadVersion.current
     setLoading(true); setIdx(0); setFlipped(false); setSession({ done: 0, again: 0, good: 0 }); setMeta(null)
     try {
@@ -42,7 +45,7 @@ export default function Vocab() {
       }
       if (version === loadVersion.current) setItems(list)
     } catch (e: any) { if (version === loadVersion.current) toast(e.message, 'err') } finally { if (version === loadVersion.current) setLoading(false) }
-  }, [])
+  }, [stop])
 
   useEffect(() => { load(exam) }, [exam, load])
 
@@ -56,6 +59,7 @@ export default function Vocab() {
     try {
       await api.post(`/vocab/${cur.id}/review`, { rating: r })
       if (version !== loadVersion.current) return
+      stop()
       setSession((s) => ({ done: s.done + 1, again: s.again + (r === 0 ? 1 : 0), good: s.good + (r >= 2 ? 1 : 0) }))
       setFlipped(false)
       setMeta(null)
@@ -70,19 +74,7 @@ export default function Vocab() {
     try { const d = await api.get('/words/' + cur.id); if (version === loadVersion.current) setMeta(d) } catch (e: any) { toast(e.message, 'err') } finally { setMetaLoading(false) }
   }
 
-  function speakWord(e: any) {
-    e.stopPropagation()
-    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持发音', 'err')
-    const u = new SpeechSynthesisUtterance(cur.word)
-    const voices = window.speechSynthesis.getVoices()
-    const lang = user?.accent === 'american' ? 'en-US' : user?.accent === 'british' ? 'en-GB' : 'en'
-    u.lang = lang
-    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith('en'))
-    if (v) u.voice = v
-    u.rate = 0.95
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
-  }
-
+  const lang = user?.accent === 'american' ? 'en-US' : user?.accent === 'british' ? 'en-GB' : 'en'
   const finished = !loading && items.length > 0 && idx >= items.length
   const progress = items.length ? Math.round((idx / items.length) * 100) : 0
 
@@ -141,7 +133,9 @@ export default function Vocab() {
                 <div className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight text-center break-all">{cur.word}</div>
                 {cur.phonetic && <div className="text-slate-400 mt-3 text-lg">/{cur.phonetic.replace(/^\/|\/$/g, '')}/</div>}
                 {cur.pos && <div className="text-brand-500 font-semibold mt-1">{cur.pos}</div>}
-                <button onClick={speakWord} className="btn-ghost mt-3 !py-1.5 !px-3 text-xs">🔊 发音</button>
+                <button onClick={(e) => { e.stopPropagation(); void play(cur.word, lang, 0.95) }} className="btn-ghost mt-3 !py-1.5 !px-3 text-xs">
+                  {playingText === cur.word ? '🔊 播放中…' : '🔊 发音'}
+                </button>
                 <div className="mt-8 text-xs text-slate-300 flex items-center gap-1"><Icon name="arrow" className="w-3.5 h-3.5 rotate-90" />点击卡片查看释义</div>
               </div>
               {/* 背面 */}

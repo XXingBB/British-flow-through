@@ -1,13 +1,51 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, useNavigate } from 'react-router-dom'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import App from './App'
+import { closeTopDialog } from './components/Dialog'
+import { isMobileApp, isNativeApp } from './platform'
 import { AuthProvider } from './store'
 import './index.css'
+
+function AndroidBackButton() {
+  const navigate = useNavigate()
+  const navigateRef = React.useRef(navigate)
+  React.useLayoutEffect(() => { navigateRef.current = navigate }, [navigate])
+
+  React.useEffect(() => {
+    if (!isNativeApp || Capacitor.getPlatform() !== 'android') return
+    let active = true
+    // Android dismisses the keyboard before delivering this event.
+    const listener = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+      if (!active || closeTopDialog()) return
+      const atEntryScreen = ['/', '/home', '/login', '/onboarding'].includes(window.location.pathname)
+      if (atEntryScreen) {
+        void CapacitorApp.minimizeApp().catch(() => {})
+        return
+      }
+
+      // React Router tracks its pushState entries even when WebView.canGoBack is false.
+      const index = window.history.state?.idx
+      const hasPreviousRoute = typeof index === 'number' ? index > 0 : canGoBack
+      if (hasPreviousRoute) navigateRef.current(-1)
+      else navigateRef.current('/home', { replace: true })
+    })
+    void listener.catch(console.warn)
+    return () => {
+      active = false
+      void listener.then(handle => handle.remove()).catch(() => {})
+    }
+  }, [])
+
+  return null
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <AndroidBackButton />
       <AuthProvider>
         <App />
       </AuthProvider>
@@ -16,7 +54,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 )
 
 // PWA service worker
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if (!isMobileApp && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     let reloadRequested = false
     let reloaded = false

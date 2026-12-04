@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- The 192dp system mask leaves room for the rounded website logo inside this canvas. -->
+    <group android:scaleX="0.48" android:scaleY="0.48" android:translateX="133.12" android:translateY="133.12">
+        <path android:pathData="M116,0 H396 A116,116 0,0 1 512,116 V396 A116,116 0,0 1 396,512 H116 A116,116 0,0 1 0,396 V116 A116,116 0,0 1 116,0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="0"
+                    android:startY="0"
+                    android:endX="512"
+                    android:endY="512"
+                    android:startColor="#5C85FB"
+                    android:endColor="#1A31B8"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M104,120 C200,54 320,54 408,118"
+            android:strokeLineCap="round"
+            android:strokeWidth="30">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:startX="104"
+                    android:endX="408"
+                    android:startColor="#6EE7B7"
+                    android:endColor="#10B981"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M198,150 H292 A66,66 0,0 1 292,282 H304 A70,70 0,0 1 304,422 H198 A28,28 0,0 1 170,394 V178 A28,28 0,0 1 198,150 Z M258,216 A30,30 0,1 0 318,216 A30,30 0,1 0 258,216 Z M260,352 A34,34 0,1 0 328,352 A34,34 0,1 0 260,352 Z" />
+    </group>
+</vector>

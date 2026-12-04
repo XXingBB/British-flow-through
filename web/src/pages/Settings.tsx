@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast } from '../components/ui'
+import { isNativeApp } from '../platform'
 
 const EXAMS = ['cet4', 'cet6', 'kaoyan', 'toefl', 'ielts']
 const ACCENTS = [
@@ -114,10 +115,10 @@ export default function Settings() {
         </p>
       </div>
 
-      {user?.role === 'admin' && (
+      {!isNativeApp && user?.role === 'admin' && (
         <button onClick={() => nav('/admin')} className="btn-ghost w-full"><Icon name="settings" className="w-4 h-4" />进入后台管理面板</button>
       )}
-      <button onClick={async () => { await logout(); nav('/login') }} className="btn-danger w-full"><Icon name="logout" className="w-4 h-4" />退出登录</button>
+      <button onClick={async () => { await logout(); if (!isNativeApp) nav('/login') }} className="btn-danger w-full"><Icon name="logout" className="w-4 h-4" />退出登录</button>
       <div className="h-4" />
     </div>
   )

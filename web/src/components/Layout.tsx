@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../store'
 import { api, EXAM_LABEL } from '../api'
+import { isNativeApp } from '../platform'
 import { Icon, BrandMark } from './ui'
 import CoachDrawer from './CoachDrawer'
 import UpgradeModal from './UpgradeModal'
@@ -83,6 +84,7 @@ export default function Layout() {
   }, [])
 
   useEffect(() => {
+    if (isNativeApp) return
     const ready = () => setUpdateReady(true)
     window.addEventListener('bft:update-ready', ready)
     if (navigator.serviceWorker) void navigator.serviceWorker.getRegistration().then(r => { if (r?.waiting) ready() })
@@ -109,7 +111,7 @@ export default function Layout() {
               <div className="text-sm font-semibold text-slate-800 truncate">{user?.nickname || '同学'}</div>
               <div className="text-[11px] text-slate-400 truncate">{user?.examGoal ? EXAM_LABEL[user.examGoal] : '未设置目标'} · {points} 积分</div>
             </div>
-            <button onClick={async () => { await logout(); nav('/login') }} className="p-2 text-slate-400 hover:text-rose-500" title="退出登录"><Icon name="logout" className="w-[18px] h-[18px]" /></button>
+            <button onClick={async () => { await logout(); if (!isNativeApp) nav('/login') }} className="p-2 text-slate-400 hover:text-rose-500" title="退出登录"><Icon name="logout" className="w-[18px] h-[18px]" /></button>
           </div>
         </div>
       </aside>
@@ -128,7 +130,7 @@ export default function Layout() {
 
       {/* 主内容 */}
       <main className="md:pl-64 min-w-0">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-24 md:pb-10 w-full min-w-0">
+        <div className="max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-10 w-full min-w-0">
           {(offline || authError) && (
             <div role="status" className="rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm p-3 mb-4 flex items-center flex-wrap gap-2">
               <span className="flex-1 min-w-0">{offline ? '当前离线，已保留登录状态。学习数据和提交功能需联网后使用。' : authError}</span>
@@ -162,7 +164,7 @@ export default function Layout() {
 
       {/* AI-BFT悬浮入口 */}
       <button onClick={() => setCoachOpen(true)} aria-label="打开 AI-BFT 教练" aria-haspopup="dialog" aria-controls="bft-coach-dialog" aria-expanded={coachOpen}
-        className="fixed z-40 right-4 md:right-6 bottom-20 md:bottom-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/30 grid place-items-center animate-floaty active:scale-95">
+        className="fixed z-40 right-4 md:right-6 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/30 grid place-items-center animate-floaty active:scale-95">
         <Icon name="bot" className="w-7 h-7" />
       </button>
 

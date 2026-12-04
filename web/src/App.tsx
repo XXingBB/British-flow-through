@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ReactNode } from 'react'
 import { useAuth } from './store'
+import { isMobileApp, isNativeApp } from './platform'
 import { BrandMark } from './components/ui'
 import Layout from './components/Layout'
 import Landing from './pages/Landing'
@@ -26,6 +27,8 @@ import Corpus from './pages/Corpus'
 import Community from './pages/Community'
 import Packs from './pages/Packs'
 
+const websiteRoutesEnabled = import.meta.env.MODE !== 'mobile' && !isNativeApp
+
 function Splash() {
   return (
     <div className="min-h-screen grid place-items-center bg-gradient-to-br from-brand-600 to-brand-800 text-white">
@@ -39,17 +42,15 @@ function Splash() {
 }
 
 function Guard({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user } = useAuth()
   const loc = useLocation()
-  if (loading) return <Splash />
   if (!user) return <Navigate to="/login" replace />
   if (!user.onboarded && loc.pathname !== '/onboarding') return <Navigate to="/onboarding" replace />
   return <>{children}</>
 }
 
 function AdminGuard({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
-  if (loading) return <Splash />
+  const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
   if (user.role !== 'admin') return <Navigate to="/home" replace />
   return <>{children}</>
@@ -57,8 +58,8 @@ function AdminGuard({ children }: { children: ReactNode }) {
 
 export default function App() {
   const { user, loading, authError, refresh, logout } = useAuth()
-  if (loading) return <Splash />
-  if (!user && authError) return (
+  if (!isMobileApp && loading) return <Splash />
+  if (!isMobileApp && !user && authError) return (
     <div className="min-h-screen grid place-items-center p-5">
       <div className="card p-6 max-w-md" role="alert">
         <h1 className="text-xl font-bold text-slate-900">暂时无法连接学习平台</h1>
@@ -71,12 +72,13 @@ export default function App() {
     </div>
   )
 
+  const startPath = user ? '/home' : websiteRoutesEnabled ? '/' : '/login'
   return (
     <Routes>
-      <Route path="/" element={user ? <Navigate to="/home" replace /> : <Landing />} />
+      <Route path="/" element={websiteRoutesEnabled && !user ? <Landing /> : <Navigate to={startPath} replace />} />
       <Route path="/login" element={user ? <Navigate to="/home" replace /> : <Login />} />
-      <Route path="/onboarding" element={user ? <Onboarding /> : <Navigate to="/login" replace />} />
-      <Route path="/admin" element={<AdminGuard><Admin /></AdminGuard>} />
+      <Route path="/onboarding" element={user && (!isMobileApp || !user.onboarded) ? <Onboarding /> : <Navigate to={user ? '/home' : '/login'} replace />} />
+      {websiteRoutesEnabled && <Route path="/admin" element={<AdminGuard><Admin /></AdminGuard>} />}
       <Route element={<Guard><Layout /></Guard>}>
         <Route path="/home" element={<Dashboard />} />
         <Route path="/vocab" element={<Vocab />} />
@@ -98,7 +100,7 @@ export default function App() {
         <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
-      <Route path="*" element={<Navigate to={user ? '/home' : '/'} replace />} />
+      <Route path="*" element={<Navigate to={startPath} replace />} />
     </Routes>
   )
 }

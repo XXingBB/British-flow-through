@@ -2,6 +2,9 @@ import { costSuffix } from '../featureCosts'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner, toast } from '../components/ui'
+import { getBrowserSpeechRecognition } from '../mobileSpeech'
+import type { BrowserSpeechRecognition } from '../mobileSpeech'
+import { isNativeApp } from '../platform'
 
 const SCENARIOS = [
   { key: 'ielts', name: '雅思口语', emoji: '🎓', desc: 'Part 2/3 考官问答',
@@ -24,10 +27,11 @@ export default function Speaking() {
   const [started, setStarted] = useState(false)
   const [feedback, setFeedback] = useState<any>(null)
   const [recog, setRecog] = useState(false)
-  const recRef = useRef<any>(null)
+  const recRef = useRef<BrowserSpeechRecognition | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const sessionVersion = useRef(0)
   const requestLock = useRef(false)
+  const Recognition = getBrowserSpeechRecognition()
 
   function stopDictation() {
     const rec = recRef.current; recRef.current = null
@@ -48,6 +52,7 @@ export default function Speaking() {
   async function send(text?: string) {
     const content = (text ?? input).trim()
     if (!content || requestLock.current) return
+    stopDictation()
     requestLock.current = true
     const version = sessionVersion.current
     const next: Msg[] = [...msgs, { role: 'user', content }]
@@ -71,15 +76,28 @@ export default function Speaking() {
   }
 
   function dictate() {
-    if (recRef.current || busy) return
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) return toast('当前浏览器不支持语音输入（建议用 Chrome/Edge）', 'err')
-    const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false
+    if (!Recognition || recRef.current || busy) return
+    const r = new Recognition(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false
     const version = sessionVersion.current
     let finalText = ''
-    r.onresult = (e: any) => { if (version !== sessionVersion.current) return; let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript; finalText = t; setInput(t) }
-    r.onerror = () => { if (version === sessionVersion.current) { recRef.current = null; setRecog(false); toast('语音输入失败，请检查权限后重试', 'err') } }
-    r.onend = () => { if (version !== sessionVersion.current) return; recRef.current = null; setRecog(false); if (finalText) setInput(finalText) }
+    const isActive = () => version === sessionVersion.current && recRef.current === r
+    r.onresult = (e) => {
+      if (!isActive()) return
+      finalText = Array.from(e.results, (result) => result[0].transcript).join(' ')
+      setInput(finalText)
+    }
+    r.onerror = () => {
+      if (!isActive()) return
+      recRef.current = null
+      setRecog(false)
+      toast('语音输入失败，请检查权限或用键盘输入', 'err')
+    }
+    r.onend = () => {
+      if (!isActive()) return
+      recRef.current = null
+      setRecog(false)
+      if (finalText) setInput(finalText)
+    }
     recRef.current = r; setRecog(true); try { r.start() } catch { recRef.current = null; setRecog(false); toast('无法启动语音输入', 'err') }
   }
 
@@ -89,7 +107,9 @@ export default function Speaking() {
     <div className="animate-fade-up space-y-4">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">口语陪练 · AI 考官</h1>
-        <p className="muted mt-0.5">模拟雅思/托福/面试场景多轮对话，结束可获取口语反馈</p>
+        <p className="muted mt-0.5">{Recognition
+          ? '模拟雅思/托福/面试场景多轮对话，结束可获取口语反馈'
+          : '模拟雅思、托福和面试场景。用键盘输入英文回答，获取表达建议。'}</p>
       </div>
 
       {/* 场景选择 */}
@@ -138,12 +158,13 @@ export default function Speaking() {
           {started && (
             <div className="p-3 border-t border-slate-100">
               <div className="flex items-end gap-2">
-                <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-                  placeholder="用英文回答…（可点🎤语音输入）" className="input resize-none max-h-24 py-2.5" />
-                <button onClick={dictate} disabled={recog || busy} aria-label="语音输入" className={`btn !px-3 !py-3 ${recog ? 'bg-rose-500 text-white' : 'btn-ghost'}`}>🎤</button>
+                <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1} aria-label="英文回答"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }}
+                  placeholder={Recognition ? '用英文回答…（可点🎤语音输入）' : '输入英文回答…'} className="input resize-none max-h-24 py-2.5" />
+                {Recognition && <button onClick={dictate} disabled={recog || busy} aria-label="语音输入" className={`btn !px-3 !py-3 ${recog ? 'bg-rose-500 text-white' : 'btn-ghost'}`}>🎤</button>}
                 <button onClick={() => send()} aria-label="发送回答" disabled={busy || !input.trim()} className="btn-primary !px-3.5 !py-3"><Icon name="send" className="w-5 h-5" /></button>
               </div>
+              {!Recognition && <p className="mt-2 text-xs text-slate-500">{isNativeApp ? '当前 App 版本支持键盘作答。' : '当前浏览器支持键盘作答。'}</p>}
             </div>
           )}
         </div>
@@ -151,21 +172,24 @@ export default function Speaking() {
         {/* 反馈区 */}
         <div className="lg:col-span-1">
           <div className="card p-5 lg:sticky lg:top-6">
-            <div className="section-title mb-3">口语反馈</div>
+            <div className="section-title mb-3">{Recognition ? '口语反馈' : '文字反馈'}</div>
             {!feedback ? (
               <div className="text-sm text-slate-400 leading-relaxed">
-                对练若干轮后点击「结束并反馈」，AI 会从<b>流利度、连贯度、词汇、语法</b>等维度给出评分与改进建议。
+                对练若干轮后点击「结束并反馈」，AI 会从<b>{Recognition ? '流利度、连贯度、词汇、语法' : '连贯度、词汇、语法'}</b>等维度给出评分与改进建议。
                 <div className="mt-3 text-xs bg-brand-50 text-brand-600 rounded-lg p-2.5">建议每个问题展开 2–3 句，多用连接词组织逻辑。</div>
               </div>
             ) : (
               <div className="space-y-3 animate-fade-up">
-                <div className="flex items-center gap-3">
+                {Recognition && <div className="flex items-center gap-3">
                   <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center font-extrabold text-lg">{feedback.band?.match(/\d+(\.\d+)?/)?.[0] || '—'}</div>
                   <div className="text-sm"><div className="font-bold text-slate-800">{feedback.band || '参考分档'}</div><div className="text-xs text-slate-400">{feedback.source === 'ai' ? 'AI 评估' : '规则评估'}</div></div>
-                </div>
+                </div>}
                 <p className="text-sm text-slate-600 leading-relaxed">{feedback.overall}</p>
                 <div className="space-y-1.5">
-                  {[['流利度', feedback.fluency], ['连贯度', feedback.coherence], ['词汇', feedback.vocabulary], ['语法', feedback.grammar], ['发音', feedback.pronunciation]].map(([k, v]: any) => (
+                  {[
+                    ...(Recognition ? [['流利度', feedback.fluency], ['发音', feedback.pronunciation]] : []),
+                    ['连贯度', feedback.coherence], ['词汇', feedback.vocabulary], ['语法', feedback.grammar],
+                  ].map(([k, v]: any) => (
                     <div key={k}><div className="flex justify-between text-xs mb-0.5"><span className="text-slate-500">{k}</span><span className="font-bold text-slate-700">{v ?? '-'}</span></div>
                       <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-brand-500" style={{ width: `${v || 0}%` }} /></div></div>
                   ))}

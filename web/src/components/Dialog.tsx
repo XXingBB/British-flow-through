@@ -1,13 +1,20 @@
 import { ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-type DialogEntry = { root: HTMLElement; panel: HTMLElement; initialFocusSelector?: string }
+type DialogEntry = { root: HTMLElement; panel: HTMLElement; initialFocusSelector?: string; close: () => void }
 type BackgroundState = { inert: boolean; ariaHidden: string | null }
 
 const dialogStack: DialogEntry[] = []
 const background = new Map<HTMLElement, BackgroundState>()
 let backgroundObserver: MutationObserver | null = null
 let previousOverflow = ''
+
+export function closeTopDialog() {
+  const active = dialogStack[dialogStack.length - 1]
+  if (!active) return false
+  active.close()
+  return true
+}
 
 function updateBackground() {
   const active = dialogStack[dialogStack.length - 1]
@@ -78,7 +85,7 @@ export default function Dialog({ open, onClose, children, id, label, labelledBy,
     // Preserve the real trigger across React StrictMode's effect setup/cleanup replay.
     if (!openerRef.current) openerRef.current = { element: document.activeElement instanceof HTMLElement ? document.activeElement : null }
     const opener = openerRef.current.element
-    const entry = { root: portalRoot, panel, initialFocusSelector }
+    const entry = { root: portalRoot, panel, initialFocusSelector, close: () => onCloseRef.current() }
     document.body.appendChild(portalRoot)
     if (!dialogStack.length) {
       previousOverflow = document.body.style.overflow
@@ -95,7 +102,7 @@ export default function Dialog({ open, onClose, children, id, label, labelledBy,
       if (event.key === 'Escape' && !event.isComposing) {
         event.preventDefault()
         event.stopImmediatePropagation()
-        onCloseRef.current()
+        entry.close()
       } else if (event.key === 'Tab') {
         const targets = focusable(panel)
         const current = document.activeElement

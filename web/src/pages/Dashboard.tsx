@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
+import { isNativeApp } from '../platform'
 import { useAuth } from '../store'
 import { Icon, ProgressRing, Radar, StatCard, StatCard as _S, Spinner, toast } from '../components/ui'
 
@@ -52,7 +53,7 @@ export default function Dashboard() {
     { icon: 'book', title: '词汇复习', desc: `${ov?.dueToday || 0} 个待复习`, to: '/vocab', tone: 'bg-brand-50 text-brand-600' },
     { icon: 'layers', title: '词连句', desc: '词→句→段 训练', to: '/word-sentence', tone: 'bg-violet-50 text-violet-600' },
     { icon: 'pen', title: '写作批改', desc: '中译英 + AI 批改', to: '/writing', tone: 'bg-emerald-50 text-emerald-600' },
-    { icon: 'ear', title: '听力精听', desc: '多口音 · 跟读', to: '/listening', tone: 'bg-amber-50 text-amber-600' },
+    { icon: 'ear', title: '听力精听', desc: isNativeApp ? '口音选择 · 变速播放' : '多口音 · 跟读', to: '/listening', tone: 'bg-amber-50 text-amber-600' },
     { icon: 'bot', title: '口语陪练', desc: 'AI 考官对话', to: '/speaking', tone: 'bg-rose-50 text-rose-500' },
     { icon: 'target', title: '学习规划', desc: plan ? '本周计划已生成' : '生成一周计划', to: '/plan', tone: 'bg-sky-50 text-sky-600' },
     { icon: 'flame', title: '积分激励', desc: '积分 · 套餐 · 邀请', to: '/rewards', tone: 'bg-orange-50 text-orange-500' },

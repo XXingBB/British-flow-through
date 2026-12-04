@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Icon, Spinner, toast } from '../components/ui'
 import Dialog from '../components/Dialog'
+import { isNativeApp, mobileApiOrigin } from '../platform'
 
 const ESTIMATE = [
   ['写作 AI 批改', '10 积分/次', '约 8 次/月', 80],
@@ -42,9 +43,14 @@ export default function Rewards() {
   async function load() {
     setError('')
     try {
-      const [d, inv, pp] = await Promise.all([api.get('/rewards/summary'), api.get('/rewards/invite'), api.get('/payments/products')])
+      const [d, inv, pp] = await Promise.all([
+        api.get('/rewards/summary'),
+        api.get('/rewards/invite'),
+        isNativeApp ? null : api.get('/payments/products'),
+      ])
       if (!mounted.current) return
-      setSum(d); setInvite(inv); setPayProducts(pp.products || []); setPayProviders(pp.providers || {})
+      setSum(d); setInvite(inv)
+      if (pp) { setPayProducts(pp.products || []); setPayProviders(pp.providers || {}) }
     } catch (e: any) { if (mounted.current) setError(e.message || '积分信息加载失败') }
     finally { if (mounted.current) setLoading(false) }
   }
@@ -100,12 +106,13 @@ export default function Rewards() {
 
   if (loading) return <div className="py-24 grid place-items-center text-brand-600"><Spinner className="w-8 h-8" /></div>
   if (!sum) return <div role="alert" className="card p-6"><p>{error || '积分信息暂不可用'}</p><button className="btn-primary mt-3" onClick={() => { setLoading(true); load() }}>重试</button></div>
-  const link = `${location.origin}/login?mode=register&invite=${invite?.code || ''}`
+  const linkOrigin = isNativeApp ? mobileApiOrigin : location.origin
+  const link = `${linkOrigin}/login?mode=register&invite=${encodeURIComponent(invite?.code || '')}`
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-up space-y-4 min-w-0">
       {error && <div role="alert" className="card p-3 text-sm text-rose-600">{error}<button onClick={load} className="btn-ghost ml-2">重试</button></div>}
-      <div><h1 className="text-2xl font-extrabold text-slate-900">积分中心</h1><p className="muted mt-0.5">全部 AI 功能按次消耗积分；积分可通过购买套餐或邀请好友获得</p></div>
+      <div><h1 className="text-2xl font-extrabold text-slate-900">积分中心</h1><p className="muted mt-0.5">{isNativeApp ? '查看 AI 功能消耗，完成学习任务或邀请好友可获得积分。' : '全部 AI 功能按次消耗积分；积分可通过购买套餐或邀请好友获得'}</p></div>
 
       <div className="grid lg:grid-cols-3 gap-4">
       {/* 我的积分 */}
@@ -132,7 +139,7 @@ export default function Rewards() {
       </div>
 
       {/* 积分套餐 */}
-      <div className="card p-5">
+      {!isNativeApp && <div className="card p-5">
         <div className="section-title mb-1">积分套餐购买（微信 / 支付宝）</div>
         <p className="text-xs text-slate-400 mb-3">未配置商户号时将使用沙箱模拟支付；推荐「月套餐」覆盖正常月消耗。</p>
         <div className="flex gap-2 mb-3">
@@ -157,7 +164,7 @@ export default function Rewards() {
           ))}
           {!payProducts.length && <div className="text-xs text-slate-400 col-span-3">暂无套餐</div>}
         </div>
-      </div>
+      </div>}
 
       {/* 邀请好友 */}
       <div className="card p-5 min-w-0">
@@ -176,7 +183,7 @@ export default function Rewards() {
         <div className="flex gap-4 mt-3 text-sm"><span className="text-slate-500">已邀请 <b className="text-slate-900">{invite?.invitedCount ?? 0}</b> 人</span><span className="text-slate-500">累计获得 <b className="text-brand-600">{invite?.pointsEarned ?? 0}</b> 积分</span></div>
       </div>
 
-      {payModal && payOrder && (
+      {!isNativeApp && payModal && payOrder && (
         <Dialog open={payModal} onClose={closePayment} labelledBy="payment-title" className="bg-white rounded-2xl w-full max-w-md p-6">
             <div id="payment-title" className="text-lg font-bold text-slate-900 mb-1">支付订单</div>
             <div className="text-sm text-slate-500">{payOrder.order.productName} · ¥{(payOrder.order.amountCents / 100).toFixed(2)} · {payOrder.order.provider === 'wechat' ? '微信支付' : '支付宝'}</div>

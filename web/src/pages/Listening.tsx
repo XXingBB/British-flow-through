@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast } from '../components/ui'
+import { getBrowserSpeechRecognition, useSpeechPlayback } from '../mobileSpeech'
+import type { BrowserSpeechRecognition } from '../mobileSpeech'
+import { isNativeApp } from '../platform'
 
 const EXAMS = ['cet4', 'cet6', 'kaoyan', 'toefl', 'ielts']
 const ACCENTS = [
@@ -25,12 +28,13 @@ export default function Listening() {
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
   const [sel, setSel] = useState(0)
-  const [playing, setPlaying] = useState(false)
   const [recog, setRecog] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [result, setResult] = useState<any>(null)
-  const recRef = useRef<any>(null)
+  const recRef = useRef<BrowserSpeechRecognition | null>(null)
   const startRef = useRef(0)
+  const { play, stop, playingText } = useSpeechPlayback()
+  const Recognition = getBrowserSpeechRecognition()
 
   useEffect(() => {
     let active = true
@@ -45,42 +49,34 @@ export default function Listening() {
   const lang = ACCENTS.find((a) => a.key === accent)!.lang
 
   function stopAudio() {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    stop()
     const current = recRef.current
     recRef.current = null
     if (current) { current.onresult = null; current.onend = null; current.onerror = null; try { current.abort() } catch {} }
-    setPlaying(false); setRecog(false)
+    setRecog(false)
   }
 
   function speak(text: string) {
-    if (!('speechSynthesis' in window)) return toast('当前浏览器不支持语音播放', 'err')
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = lang
-    u.rate = rate
-    const voices = window.speechSynthesis.getVoices()
-    const v = voices.find((x) => x.lang === lang) || voices.find((x) => x.lang.startsWith(lang.slice(0, 2)))
-    if (v) u.voice = v
-    u.onstart = () => setPlaying(true)
-    u.onend = () => setPlaying(false)
-    u.onerror = () => setPlaying(false)
-    window.speechSynthesis.speak(u)
+    if (playingText === text) {
+      stop()
+      return
+    }
+    if (recRef.current) stopAudio()
+    void play(text, lang, rate)
   }
 
   function startRecog() {
-    if (recRef.current) return
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) return toast('当前浏览器不支持语音识别（建议用 Chrome/Edge）', 'err')
-    if (!cur) return
-    const r = new SR()
+    if (recRef.current || !Recognition || !cur) return
+    stop()
+    const r = new Recognition()
     const sourceText = cur.en
     r.lang = lang
     r.interimResults = true
     r.continuous = false
     let finalText = ''
-    r.onresult = (e: any) => {
+    r.onresult = (e) => {
       let txt = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) txt += e.results[i][0].transcript
+      for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript
       finalText = txt
       setTranscript(txt)
     }
@@ -122,8 +118,8 @@ export default function Listening() {
   return (
     <div className="animate-fade-up space-y-4">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">听力精听 · 跟读</h1>
-        <p className="muted mt-0.5">五种口音 · 变速播放 · 字幕遮挡 · 逐句跟读评分</p>
+        <h1 className="text-2xl font-extrabold text-slate-900">{Recognition ? '听力精听 · 跟读' : '听力精听'}</h1>
+        <p className="muted mt-0.5">{Recognition ? '五种口音 · 变速播放 · 字幕遮挡 · 逐句跟读评分' : '口音选择 · 变速播放 · 字幕遮挡'}</p>
       </div>
 
       {/* 控制条 */}
@@ -158,7 +154,9 @@ export default function Listening() {
               <div key={it.id} onClick={() => { stopAudio(); setSel(i); setResult(null); setTranscript('') }}
                 className={`card p-3.5 cursor-pointer transition border-2 min-w-0 ${i === sel ? 'border-brand-500 bg-brand-50/40' : 'border-transparent hover:shadow-md'}`}>
                 <div className="flex items-start gap-3">
-                  <button onClick={(e) => { e.stopPropagation(); speak(it.en) }} className="w-9 h-9 shrink-0 rounded-xl bg-brand-600 text-white grid place-items-center hover:bg-brand-700">▶</button>
+                  <button onClick={(e) => { e.stopPropagation(); speak(it.en) }} aria-label={playingText === it.en ? '停止播放' : `播放${it.title}`} className="w-9 h-9 shrink-0 rounded-xl bg-brand-600 text-white grid place-items-center hover:bg-brand-700">
+                    {playingText === it.en ? '■' : '▶'}
+                  </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1"><span className="chip bg-slate-100 text-slate-500">{it.title}</span></div>
                     <div className="text-[15px] text-slate-800 leading-relaxed break-words">{hideSub ? '••••••••••••' : it.en}</div>
@@ -172,13 +170,13 @@ export default function Listening() {
           {/* 跟读练习 */}
           <div className="lg:col-span-1">
             <div className="card p-5 lg:sticky lg:top-6">
-              <div className="flex items-center gap-2 text-brand-600 font-bold mb-3"><Icon name="ear" className="w-5 h-5" />精听跟读</div>
+              <div className="flex items-center gap-2 text-brand-600 font-bold mb-3"><Icon name="ear" className="w-5 h-5" />{Recognition ? '精听跟读' : '逐句精听'}</div>
               {cur ? (
                 <>
                   <div className="text-[15px] text-slate-800 leading-relaxed bg-slate-50 rounded-xl p-3">{hideSub ? '原文已遮挡，请先听音频。' : cur.en}</div>
                   <div className="flex gap-2 mt-3">
-                    <button onClick={() => speak(cur.en)} className="btn-primary flex-1 !py-2.5">{playing ? '播放中…' : '播放'}</button>
-                    <button onClick={startRecog} disabled={recog} className={`btn flex-1 !py-2.5 ${recog ? 'bg-rose-500 text-white' : 'btn-soft'}`}>{recog ? '🎙 识别中…' : '🎤 跟读'}</button>
+                    <button onClick={() => speak(cur.en)} className="btn-primary flex-1 !py-2.5">{playingText === cur.en ? '停止播放' : '播放'}</button>
+                    {Recognition && <button onClick={startRecog} disabled={recog} className={`btn flex-1 !py-2.5 ${recog ? 'bg-rose-500 text-white' : 'btn-soft'}`}>{recog ? '🎙 识别中…' : '🎤 跟读'}</button>}
                   </div>
                   {(transcript || result) && (
                     <div className="mt-3 animate-fade-up">
@@ -200,7 +198,13 @@ export default function Listening() {
                       )}
                     </div>
                   )}
-                  <p className="text-[11px] text-slate-400 mt-3 leading-relaxed">提示：跟读评分基于浏览器语音识别转写，用于练习反馈；发音级精细评分将接入专业评测 API。</p>
+                  <p className="text-xs text-slate-500 mt-3 leading-relaxed">
+                    {Recognition
+                      ? '跟读评分以浏览器转写为依据，仅供练习参考。'
+                      : isNativeApp
+                        ? '可以边听边跟读。App 暂未开放跟读评分，播放口音取决于设备已安装的英语语音。'
+                        : '当前浏览器可进行听力练习。需要跟读评分时，请使用支持语音识别的浏览器。'}
+                  </p>
                 </>
               ) : <div className="muted">请选择左侧句子</div>}
             </div>

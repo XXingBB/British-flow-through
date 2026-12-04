@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, EXAM_LABEL } from '../api'
 import { useAuth } from '../store'
 import { Icon, Spinner, toast, BrandMark } from '../components/ui'
+import { isNativeApp } from '../platform'
 
 const EXAMS = [
   { key: 'cet4', desc: '词汇量要求适中，冲刺 425+' },
@@ -36,7 +37,7 @@ export default function Onboarding() {
       const d = await api.post('/user/onboarding', { examGoal: exam, targetScore: target, examDate: date, accent })
       setUser(d.user)
       toast('目标已设定，开始学习吧！')
-      nav('/home')
+      nav('/home', { replace: isNativeApp })
     } catch (e: any) { toast(e.message, 'err') } finally { setBusy(false) }
   }
 

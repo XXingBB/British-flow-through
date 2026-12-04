@@ -17,5 +17,13 @@ web/dist/
 .DS_Store
 .deploy/
 
+# 本地向量检索模型缓存（体积大，不入库）
+/.cache/
+
 # Generated E2E output. Curated scripts and redacted evidence are tracked explicitly.
 /artifacts/
+
+# Local Android toolchains and native web build output.
+/.android-build/
+/web/dist-mobile/
+/web/.env.mobile.local
