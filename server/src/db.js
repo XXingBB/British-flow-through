@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads'
 import config from './config.js'
+import { EXAM_SCHEMA_SQL } from './exam_schema.js'
 
 // ---------------------------------------------------------------------------
 // 同步门面：底层用 worker 承载 async 的 pg Client，主线程用 Atomics.wait 取结果。
@@ -625,6 +626,10 @@ export function initDb() {
   ensureColumn('coach_messages', 'references_json', 'TEXT')
 
   return db
+}
+
+export function initExamDb() {
+  db.exec(EXAM_SCHEMA_SQL)
 }
 
 export function wordsCount() {

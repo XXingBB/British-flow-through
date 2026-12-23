@@ -27,3 +27,7 @@ web/dist/
 /.android-build/
 /web/dist-mobile/
 /web/.env.mobile.local
+
+# Python cache
+__pycache__/
+*.pyc

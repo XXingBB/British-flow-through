@@ -451,7 +451,8 @@ export function seedPacks() {
     ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, category=EXCLUDED.category, sort=EXCLUDED.sort`)
   PACKS.forEach((p, i) => ip.run(p.id, p.name, p.description, p.category, i))
   db.exec('DELETE FROM industry_words')
-  const iw = db.prepare('INSERT INTO industry_words (id, pack_id, word, pos, meaning, example, sort) VALUES (?,?,?,?,?,?,?)')
+  const iw = db.prepare(`INSERT INTO industry_words (id, pack_id, word, pos, meaning, example, sort) VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT (id) DO UPDATE SET pack_id=EXCLUDED.pack_id, word=EXCLUDED.word, pos=EXCLUDED.pos, meaning=EXCLUDED.meaning, example=EXCLUDED.example, sort=EXCLUDED.sort`)
   let total = 0
   PACKS.forEach((p) => p.words.forEach((w, j) => { iw.run(`${p.id}-${j}`, p.id, w[0], w[1], w[2], w[3], j); total++ }))
   return { packs: PACKS.length, words: total }

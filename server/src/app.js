@@ -4,17 +4,19 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import config from './config.js'
-import { db, initDb } from './db.js'
+import { db, initDb, initExamDb } from './db.js'
 import { ensureSeed } from './seed.js'
 import authRoutes from './routes/auth.routes.js'
 import coreRoutes from './routes/core.routes.js'
 import adminRoutes from './routes/admin.routes.js'
+import examRoutes from './routes/exam.routes.js'
 import payRoutes from './routes/pay.routes.js'
 import { hasKey } from './ai.js'
 import { smtpConfigured } from './mailer.js'
 import { ipOf } from './geo.js'
 
 initDb()
+initExamDb()
 export const seed = ensureSeed()
 
 process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e))
@@ -56,6 +58,7 @@ export function createApp({ adminMode = false } = {}) {
 
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
+  app.use('/api/exam', examRoutes)
   app.use('/api', payRoutes)
   app.use('/api', coreRoutes)
   app.use('/api', (req, res) => res.status(404).json({ error: '接口不存在' }))

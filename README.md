@@ -161,6 +161,8 @@ DEEPSEEK_API_KEY=sk-你的DeepSeek密钥
 | 反向代理 | 宝塔 Nginx vhost：`/www/server/panel/vhost/nginx/eng.ynova.xyz.conf`（80→443，`/admin`→4100，其余→4000） |
 | HTTPS | Let's Encrypt（acme.sh 签发，自动续期；证书 `/www/server/panel/vhost/cert/eng.ynova.xyz/`） |
 
+> **2026-12-23 新部署**：`43.255.121.224`（CentOS 7.6）→ 学习平台 <https://xxingbb.oscdn.shop/>（备用 <http://43.255.121.224/>），后台 <https://xxingbb.oscdn.shop/admin>。详见 [docs/部署记录-43.255.121.224.md](docs/部署记录-43.255.121.224.md)。
+
 **更新部署步骤**（本地改完后）：
 ```powershell
 # 1. 本地构建前端

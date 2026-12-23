@@ -17,12 +17,16 @@
     "start": "node server/src/index.js",
     "start:admin": "node server/src/admin-server.js",
     "seed": "node scripts/seed_db.mjs",
+    "migrate:exam": "node scripts/migrate_exam_bank.mjs",
     "extract": "python scripts/extract_vocab.py",
     "rag:migrate": "node scripts/migrate_rag.mjs",
     "rag:build": "node scripts/build_rag_index.mjs",
     "rag:build:dry": "node scripts/build_rag_index.mjs --dry-run",
     "test:rag": "node scripts/test-rag.mjs",
-    "test:rag:api": "node scripts/test-rag-api.mjs"
+    "test:rag:api": "node scripts/test-rag-api.mjs",
+    "etl:exam": "python scripts/etl/parse_exam_data.py --all",
+    "etl:vocab": "python scripts/etl/parse_vocab.py",
+    "import:exam": "node scripts/etl/import_exam_bank.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.0.1",
